@@ -47,6 +47,7 @@ interface GameHudProps {
     allowSceneThrow: boolean
   ) => 'throw' | 'jump';
   onTogglePace: () => void;
+  onWhistleHorse?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -177,6 +178,7 @@ export function GameHud({
   onDropThrough,
   onGestureTap,
   onTogglePace,
+  onWhistleHorse,
 }: GameHudProps) {
   const isFlyer = hud.ammoKind === 'flyer';
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(detectTouchSupport);
@@ -530,8 +532,12 @@ export function GameHud({
                   {stickState.mode === 'crouch'
                     ? 'Agachar'
                     : stickState.mode === 'run'
-                      ? 'Correr'
-                      : 'Caminar'}
+                      ? hud.isMounted
+                        ? 'Galope'
+                        : 'Correr'
+                      : hud.isMounted
+                        ? 'Trote'
+                        : 'Caminar'}
                 </span>
               )}
             </div>
@@ -761,15 +767,33 @@ export function GameHud({
                 <button
                   type="button"
                   onClick={onTogglePace}
-                  title="Alternar entre Caminar (sigilo) y Correr (Shift)"
-                  aria-label={`Ritmo actual: ${hud.paceMode === 'run' ? 'Correr' : 'Caminar'}. Pulsa para cambiar`}
+                  title={
+                    hud.isMounted
+                      ? 'Alternar entre Trote y Galope tendido (Shift)'
+                      : 'Alternar entre Caminar (sigilo) y Correr (Shift)'
+                  }
+                  aria-label={`Ritmo actual: ${
+                    hud.isMounted
+                      ? hud.paceMode === 'run' && !hud.staminaExhausted
+                        ? 'Galope'
+                        : 'Trote'
+                      : hud.paceMode === 'run'
+                        ? 'Correr'
+                        : 'Caminar'
+                  }. Pulsa para cambiar`}
                   className={`pointer-events-auto hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer shrink-0 ${
-                    hud.paceMode === 'run'
+                    hud.paceMode === 'run' && !(hud.isMounted && hud.staminaExhausted)
                       ? 'bg-[#e09f3e]/20 border-[#e09f3e]/70 text-[#f3d18a]'
                       : 'bg-[#1c1714] border-[#f3ece2]/20 text-[#d4c8b6] hover:border-[#f3ece2]/40'
                   }`}
                 >
-                  {hud.paceMode === 'run' ? 'Correr' : 'Caminar'}
+                  {hud.isMounted
+                    ? hud.paceMode === 'run' && !hud.staminaExhausted
+                      ? 'Galope'
+                      : 'Trote'
+                    : hud.paceMode === 'run'
+                      ? 'Correr'
+                      : 'Caminar'}
                 </button>
               )}
             </div>
@@ -787,6 +811,28 @@ export function GameHud({
                 </div>
                 <span className="font-mono text-[10px] sm:text-[11px] tabular-nums text-[#d8e4ef] min-w-[30px] text-right">
                   {hud.warmth}%
+                </span>
+              </div>
+            )}
+
+            {hud.actId === 1 && (hud.windPhase === 'warning' || hud.windPhase === 'gust') && (
+              <div
+                className={`flex items-center gap-1.5 border-t border-[#f3ece2]/10 ${
+                  compactLandscape ? 'mt-0.5 pt-0.5 text-[9px]' : 'mt-1.5 pt-1 text-[10px] sm:text-[11px]'
+                } ${hud.windPhase === 'gust' ? 'text-[#dce6ec]' : 'text-[#b8c4cc]'}`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="font-mono font-bold text-[#e0c48d]" aria-hidden="true">
+                  {hud.windDir === 1 ? '→' : '←'}
+                </span>
+                <Wind
+                  className={`shrink-0 ${compactLandscape ? 'w-2.5 h-2.5' : 'w-3 h-3'} ${
+                    hud.windPhase === 'gust' ? 'text-[#9ec2d8]' : 'text-[#8ea1ad]'
+                  }`}
+                />
+                <span className="truncate tracking-tight">
+                  {hud.windPhase === 'gust' ? 'Ráfaga · pasos ocultos' : 'Se levanta viento...'}
                 </span>
               </div>
             )}
@@ -916,7 +962,13 @@ export function GameHud({
           <div className="hidden sm:block text-[11px] text-[#d5c8b6]/75 bg-[#120f0d]/65 px-3 py-1 rounded-md">
             {isFlyer
               ? 'Shift: Caminar / Correr · Q / Clic: Tirar volante · F: Empujón · C / Ctrl: Esquive ágil · S: Agacharse · E: Interactuar'
-              : 'Shift: Caminar / Correr · Q / Clic: Tirar adoquín · F: Golpe · C / Ctrl: Esquivar · S: Agacharse · E: Interactuar'}
+              : hud.actId === 2
+                ? hud.isMounted
+                  ? 'Shift: Trote / Galope tendido · Espacio: Saltar · E: Desmontar (para sigilo, piedras y firmar vales)'
+                  : 'Shift: Caminar / Correr · Q / Clic: Tirar piedra · F: Golpe · S: Agacharse · E: Interactuar / Montar · H: Llamar caballo'
+                : hud.actId === 1
+                  ? 'Shift: Caminar / Correr · Q / Clic: Tirar piedra · F: Golpe · C / Ctrl: Esquivar · S: Agacharse · E: Interactuar'
+                  : 'Shift: Caminar / Correr · Q / Clic: Tirar adoquín · F: Golpe · C / Ctrl: Esquivar · S: Agacharse · E: Interactuar'}
           </div>
         )}
 
@@ -939,7 +991,7 @@ export function GameHud({
               )}
               {!crouchToggled && gestureHintVisible && (
                 <div className="px-2.5 py-1 rounded-md bg-[#120f0d]/75 border border-[#f3ece2]/12 text-[10px] sm:text-[11px] text-[#d5c8b6] max-w-[68vw]">
-                  Izq: desliza para caminar/correr/agachar · Der: toca para saltar · Toca arriba/guardia: {isFlyer ? 'volante' : 'adoquín'} · Desliza der: esquivar
+                  Izq: desliza para caminar/correr/agachar · Der: toca para saltar · Toca arriba/guardia: {isFlyer ? 'volante' : hud.actId === 1 || hud.actId === 2 ? 'piedra' : 'adoquín'} · Desliza der: esquivar
                 </div>
               )}
             </div>
@@ -956,6 +1008,20 @@ export function GameHud({
                   className="pointer-events-auto min-w-[84px] h-12 px-4 rounded-md bg-[#2a1f19]/92 active:bg-[#3f2e25] border-2 border-[#f3ece2]/55 text-xs sm:text-sm font-bold text-[#f3ece2] shadow-lg transition-transform active:scale-95 touch-none select-none"
                 >
                   {isFlyer ? 'Empujón' : 'Golpe'}
+                </button>
+              )}
+              {hud.actId === 2 && !hud.isMounted && hud.canWhistleHorse && onWhistleHorse && (
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onWhistleHorse();
+                  }}
+                  aria-label="Silbar para llamar al caballo"
+                  className="pointer-events-auto h-11 px-3.5 rounded-md bg-[#1a1512]/90 active:bg-[#2f251e] border border-[#e09f3e]/75 text-xs font-semibold text-[#f3ece2] shadow-md transition-transform active:scale-95 touch-none select-none"
+                >
+                  Silbar
                 </button>
               )}
               {hud.promptLabel && (
@@ -1004,8 +1070,12 @@ export function GameHud({
                     {joyKnob.mode === 'crouch'
                       ? 'Agachar'
                       : joyKnob.mode === 'run'
-                        ? 'Correr'
-                        : 'Caminar'}
+                        ? hud.isMounted
+                          ? 'Galope'
+                          : 'Correr'
+                        : hud.isMounted
+                          ? 'Trote'
+                          : 'Caminar'}
                   </span>
                 )}
               </div>
@@ -1053,6 +1123,22 @@ export function GameHud({
             {/* Right Hand: Dynamic Acción (only when near interactable) + Esquivar + Smart Atacar + Big Saltar */}
             <div className="flex flex-col items-end gap-2">
               <div className="flex items-center gap-2">
+                {hud.actId === 2 && !hud.isMounted && hud.canWhistleHorse && onWhistleHorse && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onWhistleHorse();
+                    }}
+                    aria-label="Silbar para llamar al caballo"
+                    className={`rounded-lg bg-[#1a1512]/88 active:bg-[#2f251e] border border-[#e09f3e]/75 font-semibold text-[#f3ece2] shadow-md transition-transform active:scale-95 touch-none select-none ${
+                      compactLandscape ? 'h-9 px-3 text-[11px]' : 'h-10 px-3.5 text-xs'
+                    }`}
+                  >
+                    Silbar
+                  </button>
+                )}
                 {hud.promptLabel && (
                   <button
                     type="button"
@@ -1106,7 +1192,9 @@ export function GameHud({
                         : 'Golpe cercano'
                       : isFlyer
                         ? 'Tirar volante'
-                        : 'Arrojar adoquín'
+                        : hud.actId === 1 || hud.actId === 2
+                          ? 'Tirar piedra'
+                          : 'Arrojar adoquín'
                   }
                   className={`rounded-xl border-2 font-bold shadow-lg flex flex-col items-center justify-center transition-transform active:scale-95 touch-none select-none ${
                     compactLandscape ? 'w-[76px] h-[56px] text-xs' : 'w-[84px] h-[62px] text-xs'
@@ -1122,7 +1210,7 @@ export function GameHud({
                     <span>{isFlyer ? 'Empujón' : 'Golpe'}</span>
                   ) : (
                     <>
-                      <span>{isFlyer ? 'Volante' : 'Adoquín'}</span>
+                      <span>{isFlyer ? 'Volante' : hud.actId === 1 || hud.actId === 2 ? 'Piedra' : 'Adoquín'}</span>
                       <span className="font-mono text-[11px] text-[#e09f3e] tabular-nums">
                         ×{hud.stones}
                       </span>

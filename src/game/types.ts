@@ -36,7 +36,7 @@ export interface Platform {
   w: number;
   h: number;
   kind: 'ground' | 'barricade' | 'balcony' | 'roof' | 'ledge' | 'stone' | 'ice' | 'dock';
-  propStyle?: 'cart' | 'kiosk' | 'cobble_barricade' | 'wagon' | 'scaffold';
+  propStyle?: 'cart' | 'kiosk' | 'cobble_barricade' | 'wagon' | 'scaffold' | 'wool_bales' | 'dock_crates' | 'patagonia_shed' | 'tranquera';
   grabbable?: boolean;
   oneWay?: boolean;
 }
@@ -48,7 +48,7 @@ export interface ShadowZone {
   w: number;
   h: number;
   label?: string;
-  coverKind?: 'shadow' | 'column' | 'carriage' | 'kiosk';
+  coverKind?: 'shadow' | 'column' | 'carriage' | 'kiosk' | 'coiron' | 'wool_bales' | 'wool_cart' | 'iron_shed';
 }
 
 export interface PatrolGuard {
@@ -74,7 +74,7 @@ export interface HazardZone {
   y: number;
   w: number;
   h: number;
-  kind: 'barbed_wire' | 'cliff_gap';
+  kind: 'barbed_wire' | 'cliff_gap' | 'dry_gully';
   label?: string;
 }
 
@@ -130,6 +130,9 @@ export interface Interactable {
     | 'coalition_stop'
     | 'printing_press'
     | 'fusebox'
+    | 'telegraph_pole'
+    | 'estancia_post'
+    | 'horse_trough'
     | 'exit_door'
     | 'escape_boat';
   label: string;
@@ -449,6 +452,10 @@ export interface HudSnapshot {
   coalitionCount?: number;
   coalitionTotal?: number;
   nearbyGuardInMelee?: boolean;
+  windPhase?: 'calm' | 'warning' | 'gust';
+  windDir?: 1 | -1;
+  isMounted?: boolean;
+  canWhistleHorse?: boolean;
 }
 
 export interface CampaignStats {

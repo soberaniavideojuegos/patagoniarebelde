@@ -1,15 +1,10 @@
-# Simón Radowitzky: Justicia obrera y libertad
+# La Patagonia Rebelde: Lucha de clases en el fin del mundo
 
-Videojuego 2D gratuito de plataformas, sigilo y memoria histórica desarrollado por **Soberanía Videojuegos**.
+Videojuego 2D gratuito de plataformas, sigilo y memoria histórica desarrollado por **Soberanía Videojuegos** — segunda entrega de la saga.
 
-Recorre episodios centrales de las luchas obreras argentinas de comienzos del siglo XX:
-- **Acto I · La Semana Roja (1° de mayo de 1909)**: Plaza Lorea, barricadas y la imprenta clandestina de *La Protesta*.
-- **Acto II · Callao y Quintana (14 de noviembre de 1909)**: sigilo diurno en Recoleta y persecución por Ayacucho.
-- **Acto III · La Fuga del Fin del Mundo (noviembre de 1918)**: evasión del Penal de Ushuaia hacia el Canal Beagle.
-- **Acto Extra (1920–1930)**: campaña solidaria por la libertad del preso 155.
+Ambientado en el territorio de **Santa Cruz (1920–1921)**, recorre las históricas huelgas obreras y rurales organizadas por la Sociedad Obrera de Río Gallegos (FORA) frente a los grandes latifundios laneros, la carestía y la represión estatal en la estepa austral.
 
-- **Jugar en línea**: https://simonradowitzky.soberaniavideojuegos.workers.dev
-- **Código fuente (GitHub)**: https://github.com/soberaniavideojuegos/Sim-n-Radowitzky
+- **Código fuente (GitHub)**: https://github.com/soberaniavideojuegos/patagoniarebelde
 
 ## Controles principales
 

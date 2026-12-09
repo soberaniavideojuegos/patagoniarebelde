@@ -34,7 +34,13 @@ export type SfxType =
   | 'pickup_medkit'
   | 'pickup_key'
   | 'shield_block'
-  | 'locked';
+  | 'locked'
+  | 'wire_cut'
+  | 'car_horn'
+  | 'horse_whistle'
+  | 'hoof_trot'
+  | 'hoof_gallop'
+  | 'horse_shove';
 
 interface NoteStep {
   lead: number | null; // MIDI note
@@ -485,6 +491,9 @@ class ChiptuneEngine {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_GAIN_LEVEL, this.ctx.currentTime, 0.03);
     }
+    if (muted) {
+      this.stopWindGust();
+    }
   }
 
   public toggleMute(): boolean {
@@ -736,6 +745,82 @@ class ChiptuneEngine {
     gain.connect(this.sfxGain);
     src.start(t);
     src.stop(t + duration + 0.02);
+  }
+
+  private windSource: AudioBufferSourceNode | null = null;
+  private windGain: GainNode | null = null;
+
+  public stopWindGust(): void {
+    if (this.windGain && this.ctx) {
+      try {
+        const now = this.ctx.currentTime;
+        this.windGain.gain.cancelScheduledValues(now);
+        this.windGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      } catch {
+        // Ignore stopped context
+      }
+    }
+    if (this.windSource) {
+      const src = this.windSource;
+      this.windSource = null;
+      this.windGain = null;
+      try {
+        src.stop(this.ctx ? this.ctx.currentTime + 0.18 : 0);
+      } catch {
+        // Already stopped
+      }
+    }
+  }
+
+  public playWindGust(durationSec: number, strength = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || !this.noiseBuffer || this.muted) return;
+    this.stopWindGust();
+
+    const dur = Math.max(0.8, Math.min(9, durationSec));
+    const t = ctx.currentTime;
+    const peak = Math.max(0.015, Math.min(0.11, 0.085 * strength));
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.65;
+    filter.frequency.setValueAtTime(190, t);
+    filter.frequency.exponentialRampToValueAtTime(490, t + dur * 0.36);
+    filter.frequency.exponentialRampToValueAtTime(360, t + dur * 0.72);
+    filter.frequency.exponentialRampToValueAtTime(175, t + dur);
+
+    const lowShelf = ctx.createBiquadFilter();
+    lowShelf.type = 'lowpass';
+    lowShelf.frequency.value = 1150;
+
+    const gain = ctx.createGain();
+    const fadeIn = Math.min(1.1, dur * 0.28);
+    const fadeOut = Math.min(1.25, dur * 0.32);
+    gain.gain.setValueAtTime(0.0005, t);
+    gain.gain.linearRampToValueAtTime(peak, t + fadeIn);
+    gain.gain.setValueAtTime(peak * 0.9, t + Math.max(fadeIn, dur - fadeOut));
+    gain.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+
+    src.connect(filter);
+    filter.connect(lowShelf);
+    lowShelf.connect(gain);
+    gain.connect(this.sfxGain);
+
+    src.onended = () => {
+      if (this.windSource === src) {
+        this.windSource = null;
+        this.windGain = null;
+      }
+    };
+
+    this.windSource = src;
+    this.windGain = gain;
+    src.start(t);
+    src.stop(t + dur + 0.06);
   }
 
   public playSfx(type: SfxType, volumeScale = 1): void {
@@ -1347,6 +1432,134 @@ class ChiptuneEngine {
           osc.start(t + i * 0.075);
           osc.stop(t + i * 0.075 + 0.08);
         });
+        break;
+      }
+
+      case 'wire_cut': {
+        // Crisp metallic cable snip + wire twang + brief electrical spark crackle
+        this.playFilteredNoise(t, 0.055, 'highpass', 2600, 1400, 2.0, 0.22 * v);
+        this.playFilteredNoise(t + 0.07, 0.085, 'bandpass', 3200, 1800, 3.0, 0.14 * v);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(980, t);
+        osc.frequency.exponentialRampToValueAtTime(290, t + 0.16);
+        gain.gain.setValueAtTime(0.2 * v, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        osc.connect(gain);
+        gain.connect(this.sfxGain!);
+        osc.start(t);
+        osc.stop(t + 0.18);
+        break;
+      }
+
+      case 'car_horn': {
+        // Short vintage 1920s Ford T bulb-horn double honk
+        const bursts = [0, 0.21];
+        for (const offset of bursts) {
+          const start = t + offset;
+          const dur = offset === 0 ? 0.14 : 0.2;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(680, start);
+          filter.Q.value = 1.9;
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.001, start);
+          master.gain.linearRampToValueAtTime(0.14 * v, start + 0.018);
+          master.gain.setValueAtTime(0.125 * v, start + dur - 0.04);
+          master.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          filter.connect(master);
+          master.connect(this.sfxGain!);
+
+          [350, 442].forEach((freq) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq * 0.96, start);
+            osc.frequency.linearRampToValueAtTime(freq, start + 0.03);
+            osc.frequency.linearRampToValueAtTime(freq * 0.94, start + dur);
+            osc.connect(filter);
+            osc.start(start);
+            osc.stop(start + dur + 0.02);
+          });
+        }
+        break;
+      }
+
+      case 'horse_whistle': {
+        // Silbido corto criollo de dos tonos para llamar al caballo
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1420, t);
+        osc.frequency.exponentialRampToValueAtTime(1920, t + 0.11);
+        osc.frequency.setValueAtTime(1880, t + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(2260, t + 0.28);
+        osc.frequency.exponentialRampToValueAtTime(1780, t + 0.38);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.14 * v, t + 0.025);
+        gain.gain.setValueAtTime(0.12 * v, t + 0.12);
+        gain.gain.linearRampToValueAtTime(0.025 * v, t + 0.15);
+        gain.gain.linearRampToValueAtTime(0.15 * v, t + 0.19);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        osc.connect(gain);
+        gain.connect(this.sfxGain!);
+        osc.start(t);
+        osc.stop(t + 0.42);
+        this.playFilteredNoise(t, 0.34, 'bandpass', 2100, 2500, 5.5, 0.028 * v);
+        break;
+      }
+
+      case 'hoof_trot': {
+        // Pisada suave de casco sobre ripio patagónico (trote)
+        this.playFilteredNoise(t, 0.045, 'bandpass', 720, 420, 1.8, 0.085 * v);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(165, t);
+        osc.frequency.exponentialRampToValueAtTime(72, t + 0.042);
+        gain.gain.setValueAtTime(0.095 * v, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+        osc.connect(gain);
+        gain.connect(this.sfxGain!);
+        osc.start(t);
+        osc.stop(t + 0.055);
+        break;
+      }
+
+      case 'hoof_gallop': {
+        // Doble toque rítmico de cascos sobre ripio al galope tendido
+        [0, 0.072].forEach((offset, idx) => {
+          const st = t + offset;
+          this.playFilteredNoise(st, 0.052, 'bandpass', idx === 0 ? 840 : 660, 380, 1.6, 0.12 * v);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(idx === 0 ? 190 : 148, st);
+          osc.frequency.exponentialRampToValueAtTime(64, st + 0.05);
+          gain.gain.setValueAtTime((idx === 0 ? 0.13 : 0.1) * v, st);
+          gain.gain.exponentialRampToValueAtTime(0.001, st + 0.058);
+          osc.connect(gain);
+          gain.connect(this.sfxGain!);
+          osc.start(st);
+          osc.stop(st + 0.065);
+        });
+        break;
+      }
+
+      case 'horse_shove': {
+        // Golpe seco de pecho/envión al abrir paso al galope
+        this.playFilteredNoise(t, 0.11, 'lowpass', 620, 180, 1.2, 0.24 * v);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(155, t);
+        osc.frequency.exponentialRampToValueAtTime(48, t + 0.14);
+        gain.gain.setValueAtTime(0.24 * v, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(gain);
+        gain.connect(this.sfxGain!);
+        osc.start(t);
+        osc.stop(t + 0.17);
         break;
       }
     }

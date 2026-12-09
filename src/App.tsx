@@ -34,11 +34,11 @@ import {
   TouchControlMode,
 } from './game/types';
 
-const STORAGE_KEY = 'radowitzky_completed_acts_v1';
-const BADGES_STORAGE_KEY = 'radowitzky_badges_v1';
-const DIFFICULTY_STORAGE_KEY = 'radowitzky_difficulty_v1';
-const PAMPHLETS_STORAGE_KEY = 'radowitzky_pamphlets_v1';
-const TOUCH_MODE_STORAGE_KEY = 'radowitzky_touch_mode_v2';
+const STORAGE_KEY = 'patagonia_rebelde_completed_acts_v1';
+const BADGES_STORAGE_KEY = 'patagonia_rebelde_badges_v1';
+const DIFFICULTY_STORAGE_KEY = 'patagonia_rebelde_difficulty_v1';
+const PAMPHLETS_STORAGE_KEY = 'patagonia_rebelde_pamphlets_v1';
+const TOUCH_MODE_STORAGE_KEY = 'patagonia_rebelde_touch_mode_v2';
 
 function loadTouchMode(): TouchControlMode {
   try {
@@ -564,6 +564,10 @@ export default function App() {
     engineRef.current?.triggerVirtualInteract();
   }, []);
 
+  const handleWhistleHorse = useCallback(() => {
+    engineRef.current?.whistleHorse();
+  }, []);
+
   const handleSmartAttack = useCallback(() => {
     engineRef.current?.triggerSmartAttack();
   }, []);
@@ -679,7 +683,7 @@ export default function App() {
         )}
         {copyleftOpen && (
           <CopyleftModal
-            githubUrl="https://github.com/soberaniavideojuegos/Sim-n-Radowitzky"
+            githubUrl="https://github.com/soberaniavideojuegos/patagoniarebelde"
             onClose={() => setCopyleftOpen(false)}
           />
         )}
@@ -726,6 +730,7 @@ export default function App() {
           onDropThrough={handleVirtualDropThrough}
           onGestureTap={handleGestureTap}
           onTogglePace={handleVirtualTogglePace}
+          onWhistleHorse={handleWhistleHorse}
         />
       )}
 

@@ -14,7 +14,7 @@ import {
   Star,
   BookOpen,
 } from 'lucide-react';
-import { ACTS, TITLE_BACKDROP_URL } from '../game/acts';
+import { ACTS } from '../game/acts';
 import {
   ActId,
   BadgeDef,
@@ -25,6 +25,9 @@ import {
   TouchControlMode,
 } from '../game/types';
 import { SoberaniaSeal } from './SoberaniaSeal';
+
+const PATAGONIA_TITLE_BACKDROP_URL =
+  '/src/assets/images/title_patagonia_1920_1796737056824.jpg';
 
 interface TitleScreenProps {
   completedActs: ActId[];
@@ -119,8 +122,8 @@ export function TitleScreen({
       <div className="fixed inset-0 pointer-events-none" aria-hidden="true">
         <div className="absolute inset-0 bg-gradient-to-br from-[#1f1713] via-[#120f0d] to-[#0d141c]" />
         <img
-          src={TITLE_BACKDROP_URL}
-          alt="Buenos Aires en 1909 bajo luz de faroles a gas"
+          src={PATAGONIA_TITLE_BACKDROP_URL}
+          alt="Estepa patagónica de Santa Cruz al atardecer de 1920 con galpones de esquila y columna de peones en huelga"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover animate-slow-pan opacity-85"
         />
@@ -187,7 +190,7 @@ export function TitleScreen({
                   viewBox="0 0 460 124"
                   className="w-full max-w-[440px] h-auto overflow-visible"
                   role="img"
-                  aria-label="Simón Radowitzky: Justicia obrera y libertad"
+                  aria-label="La Patagonia Rebelde: Lucha de clases en el fin del mundo"
                 >
                   <g transform="translate(0, 6)">
                     <circle cx="14" cy="14" r="12" fill="none" stroke="#c82828" strokeWidth="1.5" />
@@ -213,29 +216,29 @@ export function TitleScreen({
                     x="0"
                     y="68"
                     fill="#f3ece2"
-                    fontSize="43"
+                    fontSize="39"
                     fontFamily="Fraunces, Georgia, serif"
                     fontWeight="700"
                     letterSpacing="-0.5"
                   >
-                    Simón Radowitzky
+                    La Patagonia Rebelde
                   </text>
                   <text
                     x="2"
                     y="100"
                     fill="#d7cbb9"
-                    fontSize="20.5"
+                    fontSize="19"
                     fontFamily="Fraunces, Georgia, serif"
                     fontWeight="600"
                   >
-                    Justicia obrera y libertad
+                    Lucha de clases en el fin del mundo
                   </text>
                 </svg>
               </div>
 
               <p className="text-sm text-[#d5c8b6] leading-relaxed max-w-xl mb-5">
-                Un recorrido por las luchas de la clase obrera argentina a comienzos del siglo XX.
-                Sortea la represión de la Semana Roja, venga la sangre obrera de 1909 y abre paso a la libertad más allá de la cárcel del fin del mundo.
+                Un recorrido por las huelgas obreras y rurales de Santa Cruz entre 1920 y 1921.
+                Desde los puertos atlánticos hasta los galpones de esquila de la estepa austral, peones y militantes de la FORA se organizan por condiciones dignas frente a los latifundios y la represión estatal.
               </p>
 
               {/* Difficulty Selector */}

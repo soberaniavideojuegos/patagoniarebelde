@@ -8,220 +8,225 @@ export const ACTS: Record<ActId, ActDefinition> = {
   1: {
     id: 1,
     roman: 'Acto I',
-    title: 'La Semana Roja',
-    subtitle: 'Plaza Lorea bajo el fuego',
-    dateLabel: '1 de Mayo de 1909',
-    locationLabel: 'Buenos Aires · Plaza Lorea',
-    backdropUrl: '/src/assets/images/act1_semana_roja_1909_1795110415706.jpg',
+    title: 'Río Gallegos · 1920',
+    subtitle: 'La primera huelga del sur',
+    dateLabel: 'Noviembre de 1920',
+    locationLabel: 'Santa Cruz · Río Gallegos',
+    backdropUrl: '/src/assets/images/act1_rio_gallegos_1920_full_1796738850027.jpg',
     historicalBrief:
-      'El 1° de mayo convocado por la FORA reúne a miles de trabajadores en Plaza Lorea. Cuando Ramón Falcón ordena la carga policial, los obreros resisten con adoquines y barricadas.',
+      'En noviembre de 1920 la Sociedad Obrera de Río Gallegos, adherida a la FORA, impulsa la primera gran huelga de portuarios y peones rurales en Santa Cruz. Antes de llegar al local obrero y aprobar el pliego, deberás asistir a los 3 compañeros heridos en el recorrido para poder abrir el retén policial.',
     objectiveSummary:
-      'Auxilia a los 3 heridos, reagrupa la columna obrera, levanta barricadas, abre el cordón policial y pon en marcha la rotativa de La Protesta.',
+      'Asiste a los 3 compañeros heridos [E], reagrupa a portuarios y peones, abre el retén policial y aprueba el Pliego de Condiciones en la Sociedad Obrera.',
     palette: {
-      skyTop: '#16120f',
-      skyBottom: '#2d2118',
-      ground: '#1c1714',
-      platform: '#322922',
-      platformTrim: '#7a5d43',
+      skyTop: '#222d37',
+      skyBottom: '#69747a',
+      ground: '#2b241d',
+      platform: '#463b2f',
+      platformTrim: '#8b7657',
       accent: '#c82828',
-      lampGlow: '#e09f3e',
+      lampGlow: '#e0a246',
     },
     worldWidth: 6400,
     spawn: { x: 100, y: 540 },
     openingDialogue: [
       {
         speaker: 'compa',
-        name: 'Delegado de la FORA',
-        role: 'Columna obrera · Plaza Lorea',
-        text: '¡Simón! La columna está en la plaza con las banderas rojas, pero el comisario Falcón mandó cerrar las esquinas con policía y caballería.',
+        name: 'Estibador del muelle',
+        role: 'Sociedad Obrera · Río Gallegos',
+        text: '¡Soto! La policía territorial y la Liga Patriótica acordonaron los galpones de lana y detuvieron a tres compañeros en la costa. La Sociedad Rural se niega siquiera a recibir el pliego.',
       },
       {
         speaker: 'simon',
-        name: 'Simón Radowitzky',
-        role: 'Militante anarquista, 18 años',
-        text: 'Recojamos adoquines del empedrado (Q para arrojar, F para golpear de cerca). Reagrupemos a los compañeros detrás de las barricadas para resistir juntos.',
+        name: 'Antonio Soto',
+        role: 'Secretario de la Sociedad Obrera · FORA',
+        text: 'Primero lo urgente: tenemos que asistir a los 3 compañeros heridos en el camino con [E] —sin ellos no podremos abrir el retén policial rumbo a la Sociedad Obrera. Recoge piedras del ripio (Q para arrojar, F de cerca) y cúbrete entre coirones y fardos.',
       },
     ],
     closingDialogue: [
       {
         speaker: 'compa',
-        name: 'Tipógrafo clandestino',
-        role: 'Taller de La Protesta',
-        text: '¡En marcha! La edición de huelga general ya sale a la calle y paraliza toda Buenos Aires. Los muertos de hoy claman justicia en cada taller y cada puerto.',
+        name: 'Delegado de estancia',
+        role: 'Local de la Sociedad Obrera · FORA',
+        text: '¡Aprobado e impreso! El Pliego de Condiciones ya sale para todas las estancias: salario en moneda nacional, catres, un paquete de velas por mes y botiquín en castellano.',
       },
       {
         speaker: 'simon',
-        name: 'Simón Radowitzky',
-        role: 'Buenos Aires, mayo de 1909',
-        text: 'Vi caer a nuestros hermanos bajo los sables de Falcón. Si el Estado responde con plomo, el pueblo tiene derecho a defenderse.',
+        name: 'Antonio Soto',
+        role: 'Río Gallegos, noviembre de 1920',
+        text: 'Hoy paralizamos el puerto y los galpones. Mañana la huelga recorrerá la estepa entera de Santa Cruz hasta que los estancieros reconozcan la dignidad del peón.',
       },
     ],
     platforms: [
       { id: 'g1', x: 0, y: 600, w: 6400, h: 140, kind: 'ground' },
 
-      // Zona 1: Plaza Lorea y primeras barricadas obreras
-      { id: 'b1_1', x: 350, y: 530, w: 120, h: 70, kind: 'barricade', propStyle: 'cart', grabbable: true },
-      { id: 'a1_1', x: 540, y: 445, w: 210, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'b1_2', x: 840, y: 515, w: 130, h: 85, kind: 'barricade', propStyle: 'kiosk', grabbable: true },
-      { id: 'a1_2', x: 1060, y: 425, w: 220, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'a1_3', x: 1350, y: 345, w: 210, h: 22, kind: 'roof', grabbable: true, oneWay: true },
+      // Zona 1: Muelle de Río Gallegos (elevaciones bajas 56–62 px apoyadas en el suelo)
+      { id: 'b1_1', x: 340, y: 544, w: 120, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 'b1_2', x: 620, y: 538, w: 130, h: 62, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 'b1_3', x: 1020, y: 544, w: 125, h: 56, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 'b1_4', x: 1360, y: 540, w: 135, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
 
-      // Zona 2: Combate en barricadas de la FORA
-      { id: 'b1_3', x: 1740, y: 520, w: 130, h: 80, kind: 'barricade', propStyle: 'cobble_barricade', grabbable: true },
-      { id: 'r1_1', x: 1940, y: 435, w: 290, h: 24, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r1_2', x: 2290, y: 345, w: 240, h: 24, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'r1_3', x: 2590, y: 440, w: 260, h: 24, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'b1_4', x: 2940, y: 520, w: 140, h: 80, kind: 'barricade', propStyle: 'wagon', grabbable: true },
+      // Zona 2: Barrio de Galpones
+      { id: 'b1_5', x: 1750, y: 542, w: 130, h: 58, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
+      { id: 'b1_6', x: 2410, y: 538, w: 130, h: 62, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
+      { id: 's1_1', x: 2600, y: 482, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b1_7', x: 2920, y: 540, w: 140, h: 60, kind: 'barricade', propStyle: 'cart', grabbable: true },
 
-      // Zona 3: Tejados hacia Congreso y cordón policial
-      { id: 's1_1', x: 3280, y: 495, w: 180, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 's1_2', x: 3540, y: 405, w: 220, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 's1_3', x: 3840, y: 325, w: 250, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'b1_5', x: 4170, y: 515, w: 140, h: 85, kind: 'barricade', propStyle: 'cobble_barricade', grabbable: true },
-      { id: 's1_4', x: 4380, y: 430, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
+      // Zona 3: Retén Policial (separación holgada entre cajón y alambre de púas para saltar limpio)
+      { id: 'b1_8', x: 3300, y: 544, w: 120, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 'b1_9', x: 4100, y: 538, w: 135, h: 62, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 's1_2', x: 4275, y: 486, w: 255, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
 
-      // Zona 4: Retirada final por Avenida de Mayo
-      { id: 'f1_1', x: 4840, y: 515, w: 120, h: 85, kind: 'barricade', propStyle: 'kiosk', grabbable: true },
-      { id: 'f1_2', x: 5050, y: 430, w: 220, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'f1_3', x: 5340, y: 350, w: 220, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'f1_4', x: 5640, y: 445, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'f1_5', x: 5940, y: 520, w: 120, h: 80, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      // Zona 4: Camino a la Sociedad Obrera
+      { id: 'b1_10', x: 4860, y: 542, w: 130, h: 58, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
+      { id: 'b1_11', x: 5460, y: 542, w: 130, h: 58, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 'b1_12', x: 5890, y: 544, w: 120, h: 56, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
     ],
     shadows: [
-      { id: 'sh1_1', x: 235, y: 495, w: 95, h: 105, label: 'Zaguán' },
-      { id: 'sh1_2', x: 1620, y: 495, w: 95, h: 105, label: 'Arco' },
-      { id: 'sh1_3', x: 3140, y: 495, w: 100, h: 105, label: 'Portón' },
-      { id: 'sh1_4', x: 4720, y: 495, w: 95, h: 105, label: 'Zaguán' },
+      { id: 'sh1_1', x: 215, y: 526, w: 102, h: 74, label: 'Coirones altos', coverKind: 'coiron' },
+      { id: 'sh1_2', x: 1585, y: 518, w: 108, h: 82, label: 'Fardos de lana', coverKind: 'wool_bales' },
+      { id: 'sh1_shed1', x: 2625, y: 502, w: 96, h: 98, label: 'Bajo el cobertizo', coverKind: 'shadow' },
+      { id: 'sh1_3', x: 3115, y: 516, w: 118, h: 84, label: 'Carro de lana', coverKind: 'wool_cart' },
+      { id: 'sh1_shed2', x: 4295, y: 504, w: 92, h: 96, label: 'Bajo el cobertizo', coverKind: 'shadow' },
+      { id: 'sh1_4', x: 4720, y: 502, w: 118, h: 98, label: 'Galpón de chapa', coverKind: 'iron_shed' },
+      { id: 'sh1_5', x: 5165, y: 526, w: 98, h: 74, label: 'Coirones altos', coverKind: 'coiron' },
+      { id: 'sh1_6', x: 5690, y: 526, w: 96, h: 74, label: 'Coirones altos', coverKind: 'coiron' },
     ],
     guards: [
-      { id: 'p1_1', x: 740, y: 600, minX: 510, maxX: 820, speed: 85, visionRange: 195, dir: -1, kind: 'police', hp: 2 },
-      { id: 'p1_2', x: 1170, y: 425, minX: 1075, maxX: 1265, speed: 75, visionRange: 165, dir: -1, kind: 'police', hp: 2 },
-      // Pelotón policial en Zona 2 (frente a la barricada de la FORA)
-      { id: 'p1_3', x: 2120, y: 600, minX: 1980, maxX: 2420, speed: 95, visionRange: 210, dir: -1, kind: 'police', hp: 3 },
-      { id: 'p1_3b', x: 2380, y: 600, minX: 2140, maxX: 2660, speed: 92, visionRange: 205, dir: -1, kind: 'police', hp: 2 },
-      { id: 'p1_3c', x: 2660, y: 600, minX: 2360, maxX: 2880, speed: 96, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
-      { id: 'p1_3d', x: 2840, y: 600, minX: 2560, maxX: 2930, speed: 96, visionRange: 210, dir: 1, kind: 'police', hp: 2 },
-      { id: 'p1_4', x: 2100, y: 435, minX: 1960, maxX: 2210, speed: 80, visionRange: 170, dir: 1, kind: 'police', hp: 2 },
-      { id: 'p1_5', x: 2710, y: 440, minX: 2610, maxX: 2830, speed: 85, visionRange: 175, dir: -1, kind: 'police', hp: 2 },
-      // Cordón policial reforzado en Zona 3 (Congreso)
-      { id: 'p1_6', x: 3520, y: 600, minX: 3340, maxX: 3860, speed: 98, visionRange: 220, dir: -1, kind: 'police', hp: 3, hasShield: true },
-      { id: 'p1_6b', x: 3840, y: 600, minX: 3560, maxX: 4160, speed: 98, visionRange: 215, dir: -1, kind: 'police', hp: 3 },
-      { id: 'p1_6c', x: 4390, y: 600, minX: 4330, maxX: 4580, speed: 102, visionRange: 235, dir: -1, kind: 'police', hp: 3, isShooter: true },
-      { id: 'p1_7', x: 3960, y: 325, minX: 3860, maxX: 4070, speed: 85, visionRange: 170, dir: -1, kind: 'police', hp: 2 },
-      { id: 'p1_8', x: 5180, y: 600, minX: 4980, maxX: 5560, speed: 108, visionRange: 240, dir: -1, kind: 'police', hp: 3, isShooter: true },
-      { id: 'p1_9', x: 5760, y: 445, minX: 5660, maxX: 5850, speed: 90, visionRange: 175, dir: -1, kind: 'police', hp: 2 },
+      // Zona 1: Muelle de Río Gallegos (patrullas despejadas de obstáculos sólidos y aliados sin reagrupar)
+      { id: 'p1_1', x: 890, y: 600, minX: 780, maxX: 985, speed: 84, visionRange: 195, dir: -1, kind: 'police', hp: 2 },
+      { id: 'p1_2', x: 1310, y: 600, minX: 1265, maxX: 1338, speed: 80, visionRange: 185, dir: -1, kind: 'liga', hp: 2 },
+
+      // Zona 2: Barrio de Galpones (policía territorial + Liga Patriótica)
+      { id: 'p1_3', x: 2140, y: 600, minX: 2055, maxX: 2365, speed: 92, visionRange: 205, dir: -1, kind: 'police', hp: 3 },
+      { id: 'p1_3b', x: 2300, y: 600, minX: 2150, maxX: 2375, speed: 90, visionRange: 200, dir: -1, kind: 'liga', hp: 2 },
+      { id: 'p1_3c', x: 2700, y: 600, minX: 2620, maxX: 2885, speed: 94, visionRange: 210, dir: -1, kind: 'police', hp: 3, hasShield: true },
+      { id: 'p1_3d', x: 2825, y: 600, minX: 2640, maxX: 2885, speed: 92, visionRange: 205, dir: 1, kind: 'liga', hp: 2 },
+
+      // Zona 3: Retén Policial
+      { id: 'p1_6', x: 3770, y: 600, minX: 3710, maxX: 3970, speed: 96, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
+      { id: 'p1_6b', x: 3960, y: 600, minX: 3820, maxX: 4070, speed: 96, visionRange: 210, dir: -1, kind: 'liga', hp: 3 },
+      { id: 'p1_6c', x: 4410, y: 600, minX: 4280, maxX: 4535, speed: 100, visionRange: 225, dir: -1, kind: 'police', hp: 3, isShooter: true },
+
+      // Zona 4: Acceso a la Sociedad Obrera
+      { id: 'p1_8', x: 5240, y: 600, minX: 5140, maxX: 5420, speed: 104, visionRange: 230, dir: -1, kind: 'liga', hp: 3, isShooter: true },
+      { id: 'p1_9', x: 5740, y: 600, minX: 5625, maxX: 5855, speed: 92, visionRange: 195, dir: -1, kind: 'police', hp: 2 },
     ],
     hazards: [
-      { id: 'haz1_1', x: 1120, y: 582, w: 68, h: 18, kind: 'barbed_wire', label: 'Vallado de púas' },
-      { id: 'haz1_2', x: 3740, y: 582, w: 72, h: 18, kind: 'barbed_wire', label: 'Vallado de púas' },
+      { id: 'haz1_1', x: 510, y: 582, w: 66, h: 18, kind: 'barbed_wire', label: 'Alambrado de púas' },
+      { id: 'haz1_2', x: 3500, y: 582, w: 68, h: 18, kind: 'barbed_wire', label: 'Alambrado de púas' },
     ],
     allies: [
-      // Manifestantes iniciales en Plaza Lorea con banderas rojas y adoquines
-      { id: 'w1_1', x: 200, y: 600, minX: 140, maxX: 330, kind: 'banner', rallied: true, hasFlag: true },
-      { id: 'w1_2', x: 485, y: 600, minX: 470, maxX: 820, kind: 'fighter', rallied: true },
-      { id: 'w1_2b', x: 650, y: 600, minX: 500, maxX: 830, kind: 'banner', rallied: true, hasFlag: true },
-      { id: 'w1_3', x: 1020, y: 600, minX: 980, maxX: 1480, kind: 'fighter', rallied: true },
-      { id: 'w1_3b', x: 1290, y: 600, minX: 1180, maxX: 1580, kind: 'fighter', rallied: false, hasFlag: true },
-      // Escuadra de trabajadores detrás de la barricada esperando reagrupamiento en Zona 2
-      { id: 'w1_4', x: 1875, y: 600, minX: 1840, maxX: 2910, kind: 'fighter', rallied: false, hasFlag: true },
-      { id: 'w1_5', x: 1910, y: 600, minX: 1850, maxX: 2910, kind: 'fighter', rallied: false },
-      { id: 'w1_5b', x: 1945, y: 600, minX: 1860, maxX: 2910, kind: 'fighter', rallied: false },
-      // Grupo en Zona 3 frente al cordón policial del Congreso
-      { id: 'w1_6', x: 3225, y: 600, minX: 3200, maxX: 4580, kind: 'fighter', rallied: false, hasFlag: true },
-      { id: 'w1_6b', x: 3260, y: 600, minX: 3210, maxX: 4580, kind: 'fighter', rallied: false },
-      // Columna final en Avenida de Mayo rumbo a la imprenta
-      { id: 'w1_7', x: 4980, y: 600, minX: 4970, maxX: 5880, kind: 'fighter', rallied: true },
-      { id: 'w1_8', x: 5030, y: 600, minX: 4970, maxX: 5880, kind: 'fighter', rallied: false, hasFlag: true },
+      // Portuarios y peones iniciales en el Muelle de Río Gallegos (banderas en zona segura, detrás de la línea obrera)
+      { id: 'w1_1', x: 175, y: 600, minX: 115, maxX: 300, kind: 'banner', rallied: true, hasFlag: true },
+      { id: 'w1_2b', x: 245, y: 600, minX: 140, maxX: 315, kind: 'banner', rallied: true, hasFlag: true },
+      { id: 'w1_3', x: 1170, y: 600, minX: 1165, maxX: 1335, kind: 'fighter', rallied: false },
+      { id: 'w1_3b', x: 1200, y: 600, minX: 1165, maxX: 1335, kind: 'fighter', rallied: false, hasFlag: true },
+
+      // Peones de esquila en el Barrio de Galpones (junto a la bandera caída de la Sociedad Obrera, fuera de patrulla)
+      { id: 'w1_4', x: 1905, y: 600, minX: 1900, maxX: 2390, kind: 'fighter', rallied: false, hasFlag: true },
+      { id: 'w1_5', x: 1940, y: 600, minX: 1900, maxX: 2390, kind: 'fighter', rallied: false },
+      { id: 'w1_5b', x: 1975, y: 600, minX: 1900, maxX: 2390, kind: 'fighter', rallied: false },
+
+      // Grupo en el patio del Retén Policial (despejado de cajas, alambrado de púas y patrullas enemigas)
+      { id: 'w1_6', x: 3595, y: 600, minX: 3590, maxX: 4075, kind: 'fighter', rallied: false, hasFlag: true },
+      { id: 'w1_6b', x: 3630, y: 600, minX: 3590, maxX: 4075, kind: 'fighter', rallied: false },
+
+      // Columna final hacia la Sociedad Obrera
+      { id: 'w1_7', x: 5015, y: 600, minX: 5010, maxX: 5440, kind: 'fighter', rallied: true },
+      { id: 'w1_8', x: 5055, y: 600, minX: 5010, maxX: 5440, kind: 'fighter', rallied: false, hasFlag: true },
     ],
-    cavalry: [
-      { id: 'cav1', laneY: 600, triggerX: 600, startX: 1580, endX: 480, dir: -1, speed: 415, cooldown: 5.0 },
-      { id: 'cav2', laneY: 600, triggerX: 2420, startX: 3120, endX: 1880, dir: -1, speed: 435, cooldown: 4.8 },
-      { id: 'cav3', laneY: 600, triggerX: 5000, startX: 6150, endX: 4880, dir: -1, speed: 455, cooldown: 4.2 },
-    ],
+    // Caballería desactivada en el Acto I (protagonista en el Acto II)
+    cavalry: [],
     searchlights: [],
     interactables: [
-      { id: 'sp1_1', x: 300, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'sp1_1b', x: 995, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'bar1_1', x: 1055, y: 530, w: 58, h: 70, kind: 'barricade_build', label: 'Levantar barricada obrera contra la caballería' },
-      { id: 'com1_1', x: 1430, y: 295, w: 40, h: 50, kind: 'comrade', label: 'Auxiliar al compañero herido' },
-      { id: 'hist1_banner', x: 1715, y: 550, w: 38, h: 50, kind: 'historic_object', label: 'Alzar la bandera caída de la FORA' },
-      { id: 'sp1_2', x: 1830, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'com1_2', x: 2390, y: 295, w: 40, h: 50, kind: 'comrade', label: 'Rescatar al compañero caído' },
-      { id: 'bar1_2', x: 2480, y: 530, w: 58, h: 70, kind: 'barricade_build', label: 'Reforzar barricada contra la caballería' },
-      { id: 'med1_1', x: 2985, y: 490, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de campaña (+2 Vitalidad)' },
-      { id: 'sp1_2b', x: 3250, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'com1_3', x: 3630, y: 355, w: 40, h: 50, kind: 'comrade', label: 'Rescatar al tipógrafo herido' },
-      { id: 'lev1_cordon', x: 4480, y: 380, w: 42, h: 50, kind: 'lever', label: 'Abrir paso en el cordón policial', targetGateId: 'gate_cordon' },
-      { id: 'sp1_3', x: 4780, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'med1_2', x: 5130, y: 400, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de campaña (+2 Vitalidad)' },
-      { id: 'sp1_4', x: 5620, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'press1_1', x: 6110, y: 470, w: 175, h: 130, kind: 'printing_press', label: 'Poner en marcha la rotativa en el taller de La Protesta' },
+      { id: 'br1_1', x: 140, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
+      { id: 'sp1_1', x: 295, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'sp1_1b', x: 965, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'com1_1', x: 1510, y: 550, w: 40, h: 50, kind: 'comrade', label: 'Asistir al estibador herido' },
+
+      { id: 'hist1_banner', x: 1705, y: 550, w: 38, h: 50, kind: 'historic_object', label: 'Alzar la bandera caída de la Sociedad Obrera' },
+      { id: 'sp1_2', x: 1895, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'com1_2', x: 2560, y: 550, w: 40, h: 50, kind: 'comrade', label: 'Asistir al peón detenido' },
+      { id: 'sp1_shed1', x: 2715, y: 447, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med1_1', x: 2970, y: 510, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
+      { id: 'br1_2', x: 3068, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
+
+      { id: 'sp1_2b', x: 3245, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'com1_3', x: 3810, y: 550, w: 40, h: 50, kind: 'comrade', label: 'Asistir al carrero herido' },
+      { id: 'tel1_reten', x: 4046, y: 540, w: 36, h: 60, kind: 'telegraph_pole', label: 'Cortar cable del telégrafo' },
+      { id: 'sp1_shed2', x: 4385, y: 451, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'lev1_cordon', x: 4575, y: 550, w: 42, h: 50, kind: 'lever', label: 'Abrir el retén policial', targetGateId: 'gate_cordon' },
+
+      { id: 'sp1_3', x: 4820, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med1_2', x: 5510, y: 512, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
+      { id: 'sp1_4', x: 5605, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'press1_1', x: 6110, y: 470, w: 175, h: 130, kind: 'printing_press', label: 'Aprobar e imprimir el Pliego de Condiciones' },
     ],
     gates: [
       { id: 'gate_cordon', x: 4650, y: 140, w: 28, h: 460, open: false },
     ],
     checkpoints: [
-      { id: 'cp1_1', x: 100, y: 600, sceneName: 'Plaza Lorea' },
-      { id: 'cp1_2', x: 1660, y: 600, sceneName: 'Barricada de la FORA' },
-      { id: 'cp1_3', x: 3180, y: 600, sceneName: 'Cordón del Congreso' },
-      { id: 'cp1_4', x: 4760, y: 600, sceneName: 'Avenida de Mayo' },
+      { id: 'cp1_1', x: 100, y: 600, sceneName: 'Muelle de Río Gallegos' },
+      { id: 'cp1_2', x: 1650, y: 600, sceneName: 'Barrio de Galpones' },
+      { id: 'cp1_3', x: 3190, y: 600, sceneName: 'Retén Policial' },
+      { id: 'cp1_4', x: 4790, y: 600, sceneName: 'Sociedad Obrera' },
     ],
     dialogueTriggers: [
       {
         id: 'dt1_1',
-        x: 1750,
+        x: 1860,
         lines: [
           {
             speaker: 'compa',
-            name: 'Obrera textil',
-            role: 'Barricada de la FORA',
-            text: '¡Simón, pulsa E junto a nosotros para reagrupar la columna y refuerza la barricada más adelante contra la caballería! Unidos podremos contener a la policía.',
+            name: 'Peón de galpón',
+            role: 'Barrio de Galpones · Río Gallegos',
+            text: '¡Soto! Pulsa E junto a nosotros —o alza nuestra bandera roja atrás— para reagrupar a los peones y portuarios. La Liga Patriótica y la policía vigilan la carga de lana.',
           },
         ],
         alliesAlreadyRalliedLines: [
           {
             speaker: 'compa',
-            name: 'Obrera textil',
-            role: 'Barricada de la FORA',
-            text: '¡Alzaste la bandera de la FORA y ya nos reagrupamos al combate, Simón! Avanzamos frente al pelotón policial; más adelante refuerza la barricada contra las cargas de caballería.',
+            name: 'Peón de galpón',
+            role: 'Barrio de Galpones · Río Gallegos',
+            text: '¡Alzaste la bandera de la Sociedad Obrera y ya estamos todos en pie, Soto! Avanzamos juntos por los galpones frente a la policía y la Liga Patriótica.',
           },
         ],
       },
       {
         id: 'dt1_2',
-        x: 3200,
+        x: 3205,
         lines: [
           {
             speaker: 'narrator',
-            name: 'Crónica de Mayo',
-            role: '1° de Mayo de 1909',
-            text: 'La policía bloquea la calzada abajo. Sube a las cornisas para liberar el cerrojo tras auxiliar a los heridos mientras los trabajadores sostienen la avenida.',
+            name: 'Retén Policial',
+            role: 'Río Gallegos · Noviembre de 1920',
+            text: 'Adelante está el retén policial que corta el paso al local obrero. Aquí aguarda el tercer compañero herido antes de la palanca de la barrera.',
           },
         ],
       },
     ],
     dilemmas: [
       {
-        id: 'dil1_barricada',
-        triggerX: 1525,
-        actLabel: 'Acto I · 1° de Mayo de 1909 · Plaza Lorea',
-        title: 'Asamblea de emergencia en la barricada',
+        id: 'dil1_asamblea',
+        triggerX: 1555,
+        actLabel: 'Acto I · Noviembre de 1920 · Río Gallegos',
+        title: 'Asamblea en la Sociedad Obrera',
         context:
-          'Los sables de la caballería rompen la manifestación mientras varios compañeros caen heridos entre los zaguanes y la imprenta clandestina espera la consigna de huelga general.',
+          'Los delegados discuten a la intemperie: la Sociedad Rural ofrece una tregua parcial solo para los estibadores del muelle, dejando afuera a los peones de estancia y manteniendo detenidos a los presos sindicales.',
         choices: [
           {
-            id: 'cubrir_heridos',
-            label: 'Cubrir la retirada y repartir auxilio',
+            id: 'sostener_huelga',
+            label: 'Sostener la huelga general y el pliego completo',
             summary:
-              'Entregas adoquines propios a la columna obrera y organizas camillas improvisadas entre los carros para proteger a los rezagados.',
-            consequenceHint: '-2 adoquines · +1 Vitalidad (y máx. +1) · Apoyo obrero un 30% más rápido',
+              'Rechazas la tregua patronal: nadie vuelve al trabajo hasta liberar a los presos sindicales y aprobar velas, botiquín en castellano, catres y salario en moneda nacional.',
+            consequenceHint: '+3 piedras · Apoyo obrero un 30% más rápido · +25% alerta policial',
           },
           {
-            id: 'forzar_imprenta',
-            label: 'Abrir brecha hacia La Protesta',
+            id: 'tregua_parcial',
+            label: 'Aceptar una tregua parcial con la Sociedad Rural',
             summary:
-              'Recoges piedras de reserva y priorizas romper el cerco policial antes de que el Escuadrón tome Avenida de Mayo.',
-            consequenceHint: '+4 adoquines, estamina plena y +10% de agilidad · +25% alerta policial',
+              'Pactas un respiro táctico en el puerto para reponer fuerzas y bajar la tensión policial, aunque parte de la columna obrera se desmoviliza.',
+            consequenceHint: '+1 Vitalidad (y máx. +1), estamina plena y menor alerta policial · Apoyo obrero un 25% más lento',
           },
         ],
       },
@@ -232,207 +237,272 @@ export const ACTS: Record<ActId, ActDefinition> = {
   2: {
     id: 2,
     roman: 'Acto II',
-    title: 'Callao y Quintana',
-    subtitle: 'Justicia en la avenida',
-    dateLabel: '14 de Noviembre de 1909',
-    locationLabel: 'Buenos Aires · Recoleta',
-    backdropUrl: '/src/assets/images/act2_callao_morning_1909_1795133774341.jpg',
+    title: 'La Segunda Huelga',
+    subtitle: 'La estepa y las estancias',
+    dateLabel: 'Octubre – Noviembre de 1921',
+    locationLabel: 'Santa Cruz · Estepa interior',
+    backdropUrl: '/src/assets/images/act2_estepa_1921_1796758877537.jpg',
     historicalBrief:
-      'La mañana del 14 de noviembre de 1909, seis meses después de la Semana Roja, Simón vigila el cruce de Callao y Quintana. A plena luz del día debe cubrirse tras columnas, quioscos y coches detenidos, recoger el artefacto y aguardar el regreso del carruaje de Falcón.',
+      'En febrero de 1921 la primera huelga logró un triunfo parcial con un convenio firmado tras la mediación del teniente coronel Varela. Pero apenas se retiró el ejército, los estancieros incumplieron lo pactado, impusieron listas negras y despidieron delegados, desatando la segunda gran huelga rural por las estancias de Santa Cruz.',
     objectiveSummary:
-      'Mézclate entre quioscos y transeúntes, recoge el artefacto en la mansarda, reduce a la escolta al paso del coche y resiste la persecución por Ayacucho.',
+      'Recorre la estepa, suma peones y firma vales formales de la Sociedad Obrera en las 3 estancias (Bella Vista, La Flor y El Tero) y reúne la columna rumbo a Estación Jaramillo.',
     palette: {
-      skyTop: '#6b8ea8',
-      skyBottom: '#cbd8e0',
-      ground: '#2b2621',
-      platform: '#4b443d',
-      platformTrim: '#a08762',
+      skyTop: '#2c3a47',
+      skyBottom: '#8f989e',
+      ground: '#33291f',
+      platform: '#4e4032',
+      platformTrim: '#9e845c',
       accent: '#c82828',
       lampGlow: '#e8a848',
     },
-    worldWidth: 6600,
+    worldWidth: 10500,
     spawn: { x: 100, y: 540 },
-    carriage: {
-      startX: 3720,
-      endX: 4820,
-      y: 600,
-      speed: 185,
-    },
     openingDialogue: [
       {
         speaker: 'compa',
-        name: 'Canillita de La Protesta',
-        role: 'Esquina de Callao',
-        text: 'Simón, duplicaron las rondas esta mañana en Recoleta. Camina calmo cerca de los quioscos o agáchate tras columnas y carruajes; correr o trepar a plena luz levantará sospechas de inmediato.',
+        name: 'Peón esquilador',
+        role: 'Cruce de la Estepa · Octubre de 1921',
+        text: '¡Soto! En febrero firmamos el convenio y creímos haber ganado. Pero en cuanto se fue el ejército, los estancieros rasgaron el acuerdo, volvieron los vales patronales y colgaron listas negras en todos los galpones.',
       },
       {
         speaker: 'simon',
-        name: 'Simón Radowitzky',
-        role: '14 de noviembre de 1909 · Mañana',
-        text: 'El paquete aguarda en lo alto de las mansardas. Antes del mediodía regresará el coche de Falcón del sepelio por Callao y Quintana.',
+        name: 'Antonio Soto',
+        role: 'Sociedad Obrera de Santa Cruz · FORA',
+        text: 'Entonces la estepa entera vuelve a parar. Recorreremos Bella Vista, La Flor y El Tero para sumar a los peones en huelga y dejar vales firmados por víveres y caballos, con disciplina obrera.',
+      },
+      {
+        speaker: 'compa',
+        name: 'Peón esquilador',
+        role: 'Cruce de la Estepa',
+        text: 'La policía rural y la Liga Patriótica patrullan los cascos. Más adelante dejaron clavado el convenio rasgado junto a la lista negra.',
       },
     ],
     closingDialogue: [
       {
-        speaker: 'narrator',
-        name: 'Edición Extra',
-        role: '14 de Noviembre de 1909',
-        text: 'El estruendo sacude la mañana de Recoleta. El responsable de la Semana Roja cae fulminado. Simón huye entre las calles y tejados antes de ser cercado tras una intensa persecución.',
+        speaker: 'compa',
+        name: 'Chasqui a caballo',
+        role: 'Enlace desde Río Gallegos · Noviembre de 1921',
+        text: '¡Soto, malas noticias del puerto! El teniente coronel Varela desembarcó otra vez en Río Gallegos con el 10° de Caballería… pero esta vez no viene a mediar: trae orden de represión sin cuartel.',
       },
       {
         speaker: 'simon',
-        name: 'Simón Radowitzky',
-        role: 'Ante el tribunal',
-        text: 'Lo hice por mis hermanos obreros asesinados en Plaza Lorea. Me condenan a cadena perpetua en Ushuaia, pero la idea no se encierra.',
+        name: 'Antonio Soto',
+        role: 'Columna Rural · Rumbo al norte',
+        text: '¿Y la columna de José «Facón Grande» Font? Tenemos que avisarles antes de que los rodeen en la línea del ferrocarril.',
+      },
+      {
+        speaker: 'compa',
+        name: 'Chasqui a caballo',
+        role: 'Rumbo a Estación Jaramillo',
+        text: 'Facón Grande resiste hacia el norte, cerca de Estación Jaramillo. ¡La columna entera está lista para marchar!',
       },
     ],
     platforms: [
-      { id: 'g2', x: 0, y: 600, w: 6600, h: 140, kind: 'ground' },
+      { id: 'g2', x: 0, y: 600, w: 10500, h: 140, kind: 'ground' },
 
-      // Zona 1: Avenida Callao matinal
-      { id: 'p2_1', x: 360, y: 505, w: 180, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'p2_2', x: 610, y: 415, w: 220, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'p2_3', x: 910, y: 500, w: 190, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'p2_4', x: 1180, y: 415, w: 230, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'p2_5', x: 1490, y: 505, w: 180, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
+      // Tramo 1: Cruce de la Estepa (tramo amplio y abierto para galopar)
+      { id: 'tr2_1', x: 1460, y: 558, w: 112, h: 42, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'b2_1', x: 1790, y: 542, w: 125, h: 58, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
 
-      // Zona 2: Mansardas altas & depósito del artefacto
-      { id: 'p2_6', x: 1900, y: 500, w: 180, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'p2_7', x: 2150, y: 410, w: 240, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'p2_8', x: 2470, y: 325, w: 240, h: 24, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'p2_9', x: 2790, y: 245, w: 230, h: 24, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'p2_10', x: 3100, y: 345, w: 250, h: 24, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'p2_11', x: 3420, y: 455, w: 180, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
+      // Tramo 2: Estancia Bella Vista (fardos + galpón bajo + carro)
+      { id: 'b2_2', x: 2870, y: 540, w: 130, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
+      { id: 's2_1', x: 3045, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b2_3', x: 4050, y: 542, w: 130, h: 58, kind: 'barricade', propStyle: 'cart', grabbable: true },
 
-      // Zona 3: Cruce Callao y Quintana (intercepción del carruaje)
-      { id: 'p2_12', x: 3820, y: 485, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'p2_13', x: 4140, y: 415, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'p2_14', x: 4460, y: 485, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
+      // Estepa abierta entre Bella Vista y La Flor
+      { id: 'tr2_2', x: 5100, y: 558, w: 112, h: 42, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
 
-      // Zona 4: Obra en construcción de Ayacucho y fuga por los tejados
-      { id: 'p2_15', x: 5040, y: 505, w: 180, h: 22, kind: 'balcony', propStyle: 'scaffold', grabbable: true, oneWay: true },
-      { id: 'p2_16', x: 5300, y: 415, w: 220, h: 22, kind: 'roof', propStyle: 'scaffold', grabbable: true, oneWay: true },
-      { id: 'p2_17', x: 5600, y: 335, w: 220, h: 22, kind: 'roof', propStyle: 'scaffold', grabbable: true, oneWay: true },
-      { id: 'p2_18', x: 5900, y: 435, w: 220, h: 22, kind: 'balcony', propStyle: 'scaffold', grabbable: true, oneWay: true },
-      { id: 'p2_19', x: 6180, y: 515, w: 140, h: 85, kind: 'barricade', propStyle: 'wagon', grabbable: true },
+      // Tramo 3: Estancia La Flor
+      { id: 'b2_4', x: 6650, y: 540, w: 125, h: 60, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+
+      // Estepa abierta entre La Flor y El Tero
+      { id: 'tr2_3', x: 7840, y: 558, w: 112, h: 42, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+
+      // Tramo 4: Estancia El Tero (carro + galpón bajo de esquila + fardos)
+      { id: 'b2_5', x: 8790, y: 538, w: 135, h: 62, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 's2_2', x: 8970, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b2_6', x: 9585, y: 540, w: 130, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
     ],
     shadows: [
-      { id: 'sh2_1', x: 220, y: 488, w: 96, h: 112, label: 'Columna', coverKind: 'column' },
-      { id: 'sh2_2', x: 785, y: 504, w: 122, h: 96, label: 'Coche', coverKind: 'carriage' },
-      { id: 'sh2_3', x: 1740, y: 488, w: 96, h: 112, label: 'Columna', coverKind: 'column' },
-      { id: 'sh2_4', x: 3680, y: 492, w: 108, h: 108, label: 'Quiosco', coverKind: 'kiosk' },
-      { id: 'sh2_5', x: 4350, y: 504, w: 122, h: 96, label: 'Carruaje', coverKind: 'carriage' },
-      { id: 'sh2_6', x: 4920, y: 488, w: 96, h: 112, label: 'Columna', coverKind: 'column' },
+      { id: 'sh2_1', x: 820, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh2_2', x: 2700, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh2_shed1', x: 3070, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
+      { id: 'sh2_3', x: 4480, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh2_4', x: 6010, y: 518, w: 106, h: 82, label: 'Fardos de lana', coverKind: 'wool_bales' },
+      { id: 'sh2_5', x: 7590, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh2_shed2', x: 8995, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
     ],
     guards: [
-      { id: 'g2_1', x: 520, y: 600, minX: 340, maxX: 760, speed: 88, visionRange: 220, dir: 1, kind: 'police', hp: 2 },
-      { id: 'g2_2', x: 1180, y: 600, minX: 920, maxX: 1680, speed: 98, visionRange: 230, dir: -1, kind: 'police', hp: 2 },
-      // Destacamento policial en Zona 2 (Avenida Callao bajo las mansardas)
-      { id: 'g2_2b', x: 2140, y: 600, minX: 1960, maxX: 2560, speed: 94, visionRange: 215, dir: -1, kind: 'police', hp: 2 },
-      { id: 'g2_2c', x: 2640, y: 600, minX: 2380, maxX: 2980, speed: 96, visionRange: 220, dir: -1, kind: 'police', hp: 3, hasShield: true },
-      { id: 'g2_3', x: 2270, y: 410, minX: 2170, maxX: 2370, speed: 78, visionRange: 185, dir: 1, kind: 'police', hp: 2 },
-      { id: 'g2_4', x: 2600, y: 325, minX: 2490, maxX: 2690, speed: 82, visionRange: 185, dir: -1, kind: 'police', hp: 2 },
-      { id: 'g2_5', x: 3200, y: 600, minX: 2820, maxX: 3580, speed: 102, visionRange: 245, dir: -1, kind: 'police', hp: 3, isShooter: true },
-      // Escolta reforzada en Callao y Quintana
-      { id: 'g2_6', x: 4050, y: 600, minX: 3800, maxX: 4320, speed: 95, visionRange: 220, dir: -1, kind: 'police', hp: 2, isEscort: true },
-      { id: 'g2_7b', x: 4340, y: 600, minX: 4060, maxX: 4600, speed: 96, visionRange: 220, dir: -1, kind: 'police', hp: 3, isEscort: true },
-      { id: 'g2_7', x: 4620, y: 600, minX: 4460, maxX: 4840, speed: 98, visionRange: 235, dir: 1, kind: 'police', hp: 2, isEscort: true, isShooter: true },
-      { id: 'g2_8', x: 5450, y: 600, minX: 5040, maxX: 6080, speed: 114, visionRange: 240, dir: -1, kind: 'police', hp: 3, hasShield: true },
-      { id: 'g2_9', x: 5710, y: 335, minX: 5620, maxX: 5800, speed: 86, visionRange: 180, dir: 1, kind: 'police', hp: 2 },
-      { id: 'g2_10', x: 5920, y: 600, minX: 5480, maxX: 6140, speed: 118, visionRange: 255, dir: -1, kind: 'police', hp: 3, isShooter: true },
-      { id: 'g2_11', x: 6010, y: 435, minX: 5920, maxX: 6100, speed: 90, visionRange: 190, dir: -1, kind: 'police', hp: 2 },
-      { id: 'g2_12', x: 6380, y: 600, minX: 6340, maxX: 6500, speed: 120, visionRange: 235, dir: -1, kind: 'police', hp: 3 },
+      // Tramo 1: Patrulla rural en la estepa abierta
+      { id: 'g2_1', x: 2160, y: 600, minX: 1990, maxX: 2350, speed: 88, visionRange: 205, dir: -1, kind: 'police', hp: 2 },
+
+      // Tramo 2: Estancia Bella Vista (despejados de obstáculos sólidos y del galpón principal)
+      { id: 'g2_2', x: 3175, y: 600, minX: 3040, maxX: 3340, speed: 92, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
+      { id: 'g2_2b', x: 3470, y: 600, minX: 3345, maxX: 3580, speed: 94, visionRange: 210, dir: -1, kind: 'police', hp: 3 },
+
+      // Tramo 3: Estancia La Flor + patrulla en la estepa
+      { id: 'g2_3', x: 6270, y: 600, minX: 6150, maxX: 6420, speed: 96, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
+      { id: 'g2_3b', x: 6490, y: 600, minX: 6360, maxX: 6590, speed: 95, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
+      { id: 'g2_4', x: 8360, y: 600, minX: 8235, maxX: 8490, speed: 94, visionRange: 215, dir: -1, kind: 'police', hp: 2 },
+
+      // Tramo 4: Estancia El Tero (Liga tirador + policía con escudo)
+      { id: 'g2_5', x: 9110, y: 600, minX: 8970, maxX: 9275, speed: 100, visionRange: 225, dir: -1, kind: 'liga', hp: 3, isShooter: true },
+      { id: 'g2_5b', x: 9410, y: 600, minX: 9280, maxX: 9525, speed: 98, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
     ],
     hazards: [
-      { id: 'haz2_1', x: 2280, y: 582, w: 68, h: 18, kind: 'barbed_wire', label: 'Zanja de obra' },
-      { id: 'haz2_2', x: 5210, y: 582, w: 74, h: 18, kind: 'barbed_wire', label: 'Valla de obra' },
+      { id: 'haz2_1', x: 1080, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
+      { id: 'haz2_2', x: 4720, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
+      { id: 'haz2_3', x: 5450, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
+      { id: 'haz2_4', x: 7360, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
+      { id: 'haz2_5', x: 8090, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
     ],
     allies: [
-      // Canillita aliado en Callao y células obreras en Recoleta
-      { id: 'w2_1', x: 165, y: 600, minX: 110, maxX: 240, kind: 'lookout', rallied: true },
-      { id: 'w2_2', x: 1820, y: 600, minX: 1780, maxX: 3580, kind: 'fighter', rallied: false },
-      { id: 'w2_2b', x: 1852, y: 600, minX: 1790, maxX: 3580, kind: 'fighter', rallied: false },
-      { id: 'w2_3', x: 3630, y: 600, minX: 3590, maxX: 4840, kind: 'fighter', rallied: false },
-      { id: 'w2_3b', x: 3662, y: 600, minX: 3600, maxX: 4840, kind: 'lookout', rallied: false },
+      // Peón abanderado en el fogón inicial (los peones de cada estancia aguardan junto a su galpón de esquila)
+      { id: 'w2_1', x: 215, y: 600, minX: 120, maxX: 380, kind: 'banner', rallied: true, hasFlag: true },
     ],
     cavalry: [],
     searchlights: [],
     interactables: [
-      { id: 'sp2_1', x: 270, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'hist2_newsstand', x: 548, y: 542, w: 54, h: 58, kind: 'historic_object', label: 'Consultar edición matinal en el puesto de diarios' },
-      { id: 'sp2_1b', x: 1040, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'hist2_clock', x: 1690, y: 498, w: 34, h: 102, kind: 'historic_object', label: 'Comprobar el reloj de la esquina (11:30 hs)' },
-      { id: 'sp2_2', x: 1855, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'hist2_memorial', x: 2805, y: 195, w: 42, h: 50, kind: 'historic_object', label: 'Leer recorte de los caídos en Plaza Lorea' },
+      // Tramo 1: Cruce de la Estepa
+      { id: 'br2_1', x: 145, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
+      { id: 'sp2_1', x: 340, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
       {
-        id: 'bomb_pickup',
-        x: 2925,
-        y: 195,
-        w: 40,
-        h: 50,
-        kind: 'bomb_stash',
-        label: 'Recoger artefacto oculto',
+        id: 'hist2_convenio',
+        x: 560,
+        y: 518,
+        w: 46,
+        h: 82,
+        kind: 'historic_object',
+        label: 'Examinar convenio rasgado y lista negra',
+      },
+      {
+        id: 'tr_water_1',
+        x: 1270,
+        y: 560,
+        w: 64,
+        h: 40,
+        kind: 'horse_trough',
+        label: 'Aguada de descanso',
+      },
+
+      // Tramo 2: Estancia Bella Vista (1/3)
+      { id: 'sp2_2', x: 2590, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'sp2_shed1', x: 3160, y: 449, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      {
+        id: 'estancia_1',
+        x: 3810,
+        y: 536,
+        w: 58,
+        h: 64,
+        kind: 'estancia_post',
+        label: 'Sumar peones y firmar vale de la Sociedad Obrera',
         requiredForExit: true,
       },
-      { id: 'med2_1', x: 3470, y: 425, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de emergencia (+2 Vitalidad)' },
-      { id: 'sp2_3', x: 3730, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'sp2_4', x: 5000, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines (+3)' },
-      { id: 'med2_2', x: 5360, y: 385, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de emergencia (+2 Vitalidad)' },
+      { id: 'med2_1', x: 4100, y: 512, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
+
+      // Estepa abierta 2→3: aguada de descanso
+      {
+        id: 'tr_water_2',
+        x: 4910,
+        y: 560,
+        w: 64,
+        h: 40,
+        kind: 'horse_trough',
+        label: 'Aguada de descanso',
+      },
+
+      // Tramo 3: Estancia La Flor (2/3)
+      { id: 'br2_2', x: 5810, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
+      { id: 'sp2_3', x: 5890, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      {
+        id: 'estancia_2',
+        x: 6980,
+        y: 536,
+        w: 58,
+        h: 64,
+        kind: 'estancia_post',
+        label: 'Sumar peones y firmar vale de la Sociedad Obrera',
+        requiredForExit: true,
+      },
+
+      // Estepa abierta 3→4: aguada de descanso
+      {
+        id: 'tr_water_3',
+        x: 7490,
+        y: 560,
+        w: 64,
+        h: 40,
+        kind: 'horse_trough',
+        label: 'Aguada de descanso',
+      },
+
+      // Tramo 4: Estancia El Tero (3/3) y salida hacia Jaramillo
+      { id: 'sp2_4', x: 8660, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med2_2', x: 9085, y: 454, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
+      { id: 'sp2_5', x: 9760, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      {
+        id: 'estancia_3',
+        x: 9980,
+        y: 536,
+        w: 58,
+        h: 64,
+        kind: 'estancia_post',
+        label: 'Sumar peones y firmar vale de la Sociedad Obrera',
+        requiredForExit: true,
+      },
       {
         id: 'exit2',
-        x: 6415,
+        x: 10240,
         y: 480,
-        w: 115,
+        w: 130,
         h: 120,
         kind: 'exit_door',
-        label: 'Afrontar el cerco policial en Ayacucho',
+        label: 'Reunir la columna rumbo a Estación Jaramillo',
       },
     ],
-    gates: [
-      { id: 'gate_escape', x: 4900, y: 140, w: 28, h: 460, open: false },
-    ],
+    gates: [],
     checkpoints: [
-      { id: 'cp2_1', x: 100, y: 600, sceneName: 'Vigilancia en Callao' },
-      { id: 'cp2_2', x: 1790, y: 600, sceneName: 'Mansardas de Recoleta' },
-      { id: 'cp2_3', x: 3730, y: 600, sceneName: 'Cruce Callao y Quintana' },
-      { id: 'cp2_4', x: 4970, y: 600, sceneName: 'Obra de Ayacucho y Fuga' },
+      { id: 'cp2_1', x: 100, y: 600, sceneName: 'Cruce de la Estepa' },
+      { id: 'cp2_2', x: 2480, y: 600, sceneName: 'Estancia Bella Vista' },
+      { id: 'cp2_3', x: 5740, y: 600, sceneName: 'Estancia La Flor' },
+      { id: 'cp2_4', x: 8580, y: 600, sceneName: 'Estancia El Tero' },
     ],
     dialogueTriggers: [
       {
         id: 'dt2_1',
-        x: 3710,
+        x: 2515,
         lines: [
           {
-            speaker: 'simon',
-            name: 'Simón Radowitzky',
-            role: 'Callao y Quintana',
-            text: 'El coche de Falcón cruza Callao y Quintana por breves ventanas de tiempo. Distrae o reduce a su escolta de vanguardia antes de arrojar el artefacto con E.',
+            speaker: 'compa',
+            name: 'Delegado de Bella Vista',
+            role: 'Estancia Bella Vista · Santa Cruz',
+            text: 'Adelante está el casco de Bella Vista. Los peones esquiladores aguardan frente al galpón principal para adherirse y firmar el vale de la Sociedad Obrera.',
           },
         ],
       },
     ],
     dilemmas: [
       {
-        id: 'dil2_fuga',
-        triggerX: 4995,
-        actLabel: 'Acto II · 14 de Noviembre de 1909 · Ayacucho',
-        title: 'La fuga por Ayacucho',
+        id: 'dil2_disciplina',
+        triggerX: 4280,
+        actLabel: 'Acto II · Octubre de 1921 · Estancia Bella Vista',
+        title: 'Disciplina en la estancia',
         context:
-          'El estruendo sacude Recoleta y los silbatos policiales cierran las esquinas. Ante ti se alzan los andamios de una obra en construcción junto a los callejones.',
+          'Los peones discuten frente al almacén de ramos generales de la estancia: la columna necesita víveres, yerba y caballos para seguir por la estepa helada, mientras la prensa patronal intenta acusarlos de bandolerismo.',
         choices: [
           {
-            id: 'fuga_andamios',
-            label: 'Ganar altura por los andamios y mansardas',
+            id: 'firmar_vales_disciplina',
+            label: 'Firmar vales formales y mantener disciplina estricta',
             summary:
-              'Trepas la estructura de madera de la obra para eludir los piquetes en la calzada, enfrentando a los vigilantes apostados arriba.',
-            consequenceHint: '+10% agilidad y estamina plena · Guardia de la calzada frenada brevemente',
+              'Registras cada ración y cada caballo con un vale sellado por la Sociedad Obrera y prohíbes cualquier saqueo, ganando respeto entre los trabajadores rurales.',
+            consequenceHint: '-25% alerta policial · +1 Vitalidad (y máx. +1) · Apoyo obrero 25% más rápido',
           },
           {
-            id: 'fuga_callejones',
-            label: 'Forzar paso a ras de calle por la obra',
+            id: 'requisar_sin_demora',
+            label: 'Requisar víveres, caballos y piedras sin demora',
             summary:
-              'Aprovechas el tumulto y el carro volcado entre las vallas para abrirte camino directo por los callejones con adoquines de reserva.',
-            consequenceHint: '+3 adoquines y +1 Vitalidad · Cerco policial más agresivo abajo',
+              'Tomas provisiones y monturas al instante para acelerar la marcha por la meseta antes de que se organicen las patrullas patronales.',
+            consequenceHint: '+4 piedras, estamina plena y +12% agilidad · +25% alerta policial',
           },
         ],
       },
