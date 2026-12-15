@@ -52,8 +52,8 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
   {
     id: 'pamphlet_2_1',
     actId: 2,
-    x: 1852,
-    y: 542,
+    x: 2410,
+    y: 595,
     publication: 'Convenio Laboral de Santa Cruz · Febrero de 1921',
     quoteSource: 'Registro histórico · Laudo arbitral de Río Gallegos (22 de febrero de 1921)',
     dateLabel: 'Febrero – Septiembre de 1921',
@@ -62,13 +62,13 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
       '«Los estancieros abonarán salarios en moneda nacional, proveerán vivienda seca, catres, velas y botiquín en castellano, y se comprometen a no tomar represalias contra los huelguistas.»',
     historicalNote:
       'La primera huelga concluyó en febrero de 1921 con un triunfo parcial obrero tras la mediación del teniente coronel Héctor Benigno Varela y el gobernador Ángel Ignacio Yza. Sin embargo, apenas se retiró la tropa en mayo, los grandes estancieros nucleados en la Sociedad Rural desconocieron el convenio: pagaron nuevamente en vales, despidieron a los delegados y difundieron listas negras en toda la estepa para impedirles conseguir trabajo.',
-    locationHint: 'Acto II · Fardos de lana en el Cruce de la Estepa',
+    locationHint: 'Acto II · Camino llano rumbo a Estancia Bella Vista',
   },
   {
     id: 'pamphlet_2_2',
     actId: 2,
-    x: 6712,
-    y: 540,
+    x: 9740,
+    y: 595,
     publication: 'Sociedad Obrera de Oficios Varios · Santa Cruz',
     quoteSource: 'Documento de campaña · Vales firmados por las columnas rurales (noviembre de 1921)',
     dateLabel: 'Octubre – Noviembre de 1921',
@@ -77,13 +77,13 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
       '«Recibimos de la administración víveres secos, yerba y caballada para la columna en huelga. El presente vale será saldado por la Sociedad Obrera al cumplirse el convenio firmado.»',
     historicalNote:
       'Contra la propaganda patronal y de la prensa porteña que tildaba a los peones de «bandoleros», las columnas encabezadas por Antonio Soto y José «Facón Grande» Font mantuvieron una estricta disciplina interna: prohibieron el alcohol, impidieron el saqueo y dejaron recibos escritos y firmados por cada caballo, oveja o ración tomada en las estancias para sostener la huelga.',
-    locationHint: 'Acto II · Cajones de Estancia La Flor',
+    locationHint: 'Acto II · Frente al galpón de Estancia La Flor',
   },
   {
     id: 'pamphlet_2_3',
     actId: 2,
-    x: 9650,
-    y: 540,
+    x: 15740,
+    y: 595,
     publication: 'Manifiesto Rural · F.O.R.A. Santa Cruz',
     quoteSource: 'Crónica histórica · Segunda huelga rural y regreso del 10° de Caballería (noviembre de 1921)',
     dateLabel: 'Noviembre de 1921',
@@ -92,83 +92,165 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
       '«Clausurados nuestros locales y perseguidos los delegados, la estepa entera detiene la esquila hasta que se cumpla la palabra empeñada y queden libres los presos.»',
     historicalNote:
       'En octubre de 1921 la Sociedad Obrera lanzó la segunda huelga general paralizando la esquila en todo el territorio de Santa Cruz. Presionado por la Sociedad Rural, la Liga Patriótica y las legaciones británica y chilena, el gobierno nacional despachó nuevamente al 10° de Caballería al mando de Varela, que desembarcó en Río Gallegos el 10 de noviembre con instrucciones drásticas de represión.',
-    locationHint: 'Acto II · Fardos de lana en Estancia El Tero',
+    locationHint: 'Acto II · Frente al galpón de Estancia El Tero',
   },
 
-  // ==================== ACTO III: USHUAIA (1918) ====================
+  // ==================== ACTO III: TEHUELCHES Y JARAMILLO (20–22 DE DICIEMBRE DE 1921) ====================
   {
     id: 'pamphlet_3_1',
     actId: 3,
-    x: 695,
-    y: 420,
-    publication: 'Grito de Alcorta · Movimiento Agrario y F.O.M.',
-    quoteSource: 'Cita textual · Proclama de la Comisión de Huelga de Alcorta (junio de 1912)',
-    dateLabel: '1912 – 1917',
-    title: 'Huelgas Ferroviarias, del Campo y de los Puertos',
+    x: 1905,
+    y: 544,
+    publication: 'Columna del Norte · Carreros de Puerto Deseado',
+    quoteSource: 'Crónica obrera · La columna de José «Facón Grande» Font (diciembre de 1921)',
+    dateLabel: 'Noviembre – Diciembre de 1921',
+    title: 'José «Facón Grande» Font y los carreros del norte',
     excerpt:
-      '«No hemos podido pagar nuestras deudas y el comercio, salvo algunas honrosas excepciones, nos niega la libreta. Seguimos ilusionados con una buena cosecha, y ella ha llegado, pero continuamos en la miseria.»',
+      '«Nos llaman bandoleros porque pedimos jornal digno y que no nos roben en la balanza ni con vales sin valor. Cada caballo y cada oveja que tomamos llevan su vale firmado.»',
     historicalNote:
-      'El Grito de Alcorta (1912) sacudió el campo santafesino y pampeano contra los contratos abusivos de arrendamiento, mientras las huelgas ferroviarias de 1912 y 1917 («La Fraternidad» y la FOF) y los conflictos de la Federación Obrera Marítima (FOM, encabezada por Francisco García) demostraron el poder estratégico del transporte y los puertos patagónicos en vísperas de 1918.',
-    locationHint: 'Acto III · Cornisa sobre los talleres',
+      'Entre Puerto Deseado, Pico Truncado y Las Heras, el carrero entrerriano José «Facón Grande» Font encabezó una de las columnas más disciplinadas de la huelga rural de 1921. Respetado por su palabra y su facón al cinto, mantuvo el orden en los campamentos y coordinó la marcha ferroviaria hacia el sur para unirse con los peones de Antonio Soto.',
+    locationHint: 'Acto III · Fardos de lana en el Campamento de Carreros',
   },
   {
     id: 'pamphlet_3_2',
     actId: 3,
-    x: 2665,
-    y: 440,
-    publication: 'Simón Radowitzky · Penal de Ushuaia',
-    quoteSource: 'Cita textual · Carta de Simón Radowitzky a la F.O.R.A. (25 de octubre de 1927)',
-    dateLabel: '1911 – 1927',
-    title: 'El Presidio del Fin del Mundo y la Solidaridad',
+    x: 3510,
+    y: 474,
+    publication: 'Ferrocarril Patagónico · Estación Tehuelches',
+    quoteSource: 'Testimonio histórico · Combate de Estación Tehuelches (21 de diciembre de 1921)',
+    dateLabel: '21 de diciembre de 1921',
+    title: 'El combate de Tehuelches y la llegada del 10° de Caballería',
     excerpt:
-      '«Sin esperanza, pero resignado, enfermo y debilitado, pero con valor, esperaba tranquilamente en mi larga y silenciosa reclusión entre cuatro paredes, sin ver la luz del día, sin poder hablar a nadie, esperaba tranquilamente y con firmeza la muerte...»',
+      '«Al ver bajar gente armada del tren, creímos que era otra partida de policía brava. Cuando sonaron los Mauser comprendimos que peleábamos contra el Ejército.»',
     historicalNote:
-      'Simón Radowitzky —salvado de la pena de muerte por ser menor de edad— fue confinado en el Presidio de Ushuaia desde 1911 como el recluso 155, soportando aislamiento, trabajo forzado en el Monte Susana y tormentos denunciados en Buenos Aires. En noviembre de 1918, militantes como Apolinario Barrera, Salvadora Medina Onrubia y trabajadores marítimos organizaron una audaz fuga por el Canal Beagle, antes de su recaptura días después en Chile.',
-    locationHint: 'Acto III · Cornisa del patio central',
+      'El 21 de diciembre de 1921, las tropas del 10° de Caballería comandadas por el teniente coronel Héctor Benigno Varela arribaron en tren militar a Estación Tehuelches. Al confundir inicialmente a los soldados con fuerzas policiales enviadas por los estancieros, los huelguistas ofrecieron resistencia con armas cortas y escasas escopetas antes de replegarse por los cañadones hacia Jaramillo.',
+    locationHint: 'Acto III · Techo del vagón del tren militar en Tehuelches',
   },
   {
     id: 'pamphlet_3_3',
     actId: 3,
-    x: 5365,
-    y: 405,
-    publication: 'La Protesta · Semana Trágica',
-    quoteSource: 'Cita textual · Diario «La Protesta» (enero de 1919)',
-    dateLabel: 'Diciembre 1918 – Enero 1919',
-    title: 'Vísperas de la Semana Trágica de 1919',
+    x: 7710,
+    y: 595,
+    publication: 'Memoria de Santa Cruz · Estación Jaramillo',
+    quoteSource: 'Testimonio de la represión patagónica (22 de diciembre de 1921)',
+    dateLabel: '22 de diciembre de 1921',
+    title: 'La promesa de tregua y la emboscada de Jaramillo',
     excerpt:
-      '«El crimen de las fuerzas policiales, embriagadas por el gobierno y Vasena, clama una explosión revolucionaria.»',
+      '«Bajamos al andén bajo palabra de que respetarían la vida de quienes entregaran las armas. Apenas nos formaron junto a las vías, faltaron a la palabra empeñada.»',
     historicalNote:
-      'A fines de 1918, mientras crecía la agitación por la libertad de Radowitzky y los presos sociales, estalló la huelga en los talleres metalúrgicos Pedro Vasena e Hijos en reclamo de la jornada de 8 horas y descanso dominical. En enero de 1919, la represión policial y parapolicial desencadenó la Semana Trágica: una insurrección obrera y huelga general que paralizó Buenos Aires y dejó cientos de trabajadores asesinados.',
-    locationHint: 'Acto III · Acantilados antes del muelle',
+      'El 22 de diciembre de 1921, tras recibir garantías de respeto a la vida para parlamentar en Estación Jaramillo, Facón Grande depuso las armas para evitar una masacre de los peones que lo acompañaban. Varela incumplió la tregua, ordenó su detención inmediata y su fusilamiento sumario junto a decenas de trabajadores ferroviarios y rurales en las inmediaciones de la estación.',
+    locationHint: 'Acto III · Junto al zanjón antes de Estación Jaramillo',
   },
 
-  // ==================== ACTO EXTRA: CAMPAÑA POR LA LIBERACIÓN (1920–1930) ====================
+  // ==================== ACTO IV: ESTANCIA LA ANITA Y EL PASO A CHILE (7–10 DE DICIEMBRE DE 1921) ====================
   {
     id: 'pamphlet_4_1',
     actId: 4,
-    x: 910,
-    y: 375,
-    publication: 'Campaña Pro-Indulto · Comités y Prensa',
-    dateLabel: '1920 – 14 de Abril de 1930',
-    title: 'Salvadora Medina Onrubia y la Campaña por la Libertad',
+    x: 1120,
+    y: 540,
+    publication: 'Asamblea de Estancia La Anita · Lago Argentino',
+    quoteSource: 'Testimonio histórico · Última asamblea obrera de La Anita (7 de diciembre de 1921)',
+    dateLabel: '7 de diciembre de 1921',
+    title: 'La asamblea en los galpones de La Anita',
+    excerpt:
+      '«El comandante promete respetar la vida de todos si deponemos las armas; pero cuando un ejército viene sin jueces ni garantías, entregarse es quedar indefenso en campo abierto.»',
     historicalNote:
-      'Tras la fuga fallida de 1918, la escritora y militante anarquista Salvadora Medina Onrubia encabezó comités pro-presos, actos callejeros y gestiones directas ante Hipólito Yrigoyen. Al clamor libertario de la FORA, «La Protesta» y «La Antorcha» se sumaron organizaciones con métodos distintos —como el Partido Socialista desde «La Vanguardia» y el Partido Comunista, fundado en 1918, a través del Socorro Rojo— que, aun rechazando el atentado individual, denunciaron veinte años de tormento y reclamaron el indulto, finalmente firmado el 14 de abril de 1930.',
-    locationHint: 'Acto extra · Cornisa sobre Boedo',
+      'A comienzos de diciembre de 1921 —semanas antes del combate de Tehuelches y Jaramillo en el norte—, las columnas obreras del sur comandadas por Antonio Soto quedaron cercadas en Estancia La Anita, cerca del Lago Argentino. Ante la proclama de rendición del 10° de Caballería, la asamblea se dividió: la mayoría optó por entregarse confiando en la palabra militar, mientras Soto y un puñado de compañeros decidieron cruzar a caballo hacia Chile.',
+    locationHint: 'Acto IV · Galpones de esquila de Estancia La Anita',
   },
   {
     id: 'pamphlet_4_2',
     actId: 4,
-    x: 3685,
-    y: 345,
-    publication: 'Liga Patriótica Argentina · Estatutos',
-    quoteSource: 'Documento original · Estatutos de la Liga Patriótica Argentina (abril de 1919)',
-    dateLabel: '1919 – 1930',
-    title: 'La Liga Patriótica Argentina y las Brigadas Patronales',
+    x: 3650,
+    y: 595,
+    publication: 'Investigación histórica · Osvaldo Bayer',
+    quoteSource: 'Crónica jurídica · Los fusilamientos clandestinos en Santa Cruz (diciembre de 1921)',
+    dateLabel: 'Diciembre de 1921',
+    title: 'Fusilamientos ilegales: sin estado de sitio ni pena de muerte',
     excerpt:
-      '«Los miembros de la Liga se comprometen, bajo su fe y honor de argentinos, a cooperar por todos los medios a su alcance, e impedir: [...] 2° Las conferencias públicas y en locales cerrados no permitidos sobre temas anarquistas y maximalistas que entrañen un peligro para nuestra nacionalidad.»',
+      '«No regía estado de sitio, no existía ley marcial ni consejo de guerra, y el Código Penal argentino no contemplaba la pena de muerte por huelga ni por sedición.»',
     historicalNote:
-      'Surgida durante la Semana Trágica de enero de 1919 y presidida por Manuel Carlés, la Liga Patriótica Argentina reunió a jóvenes de elite, militares retirados y rompehuelgas financiados por sectores patronales. Sus brigadas armadas hostigaron mítines, destrozaron imprentas de periódicos y atacaron locales obreros durante toda la década de 1920, enfrentando la resistencia organizada de militantes socialistas, comunistas y anarquistas —denunciada tanto desde «La Vanguardia» como desde «La Protesta» y el Socorro Rojo.',
-    locationHint: 'Acto extra · Tejados frente a las recovas',
+      'Apenas se concretó la rendición en La Anita, el 10° de Caballería desarmó a los peones y procedió a ejecuciones sumarias junto a las barrancas y cañadones de la estancia. Todo ocurrió al margen de la Constitución y de las leyes vigentes: sin declaración de estado de sitio, sin bandos legales ni juicio previo, y con la prohibición expresa del Código Penal de aplicar la pena capital.',
+    locationHint: 'Acto IV · Zanjones y corrales exteriores de La Anita',
+  },
+  {
+    id: 'pamphlet_4_3',
+    actId: 4,
+    x: 8420,
+    y: 595,
+    publication: 'Prensa Obrera Austral · Magallanes y Santa Cruz',
+    quoteSource: 'Crónica de frontera · La fuga de Antonio Soto hacia Chile (diciembre de 1921)',
+    dateLabel: '10 de diciembre de 1921',
+    title: 'La travesía de la cordillera y la denuncia desde Chile',
+    excerpt:
+      '«Cruzamos los pasos cordilleranos con los caballos extenuados para que no pudieran enterrar también la verdad de lo que hicieron con nuestros compañeros en Santa Cruz.»',
+    historicalNote:
+      'Mientras las patrullas vigilaban los boquetes fronterizos, Antonio Soto y unos pocos compañeros lograron abrirse paso a caballo entre la estepa pedregosa y las estribaciones andinas hasta cruzar el hito hacia territorio chileno. Desde Punta Arenas y Puerto Natales, Soto y otros sobrevivientes redactaron los primeros relatos escritos que denunciaron la masacre de 1921.',
+    locationHint: 'Acto IV · Arroyo cordillerano rumbo al Hito Fronterizo',
+  },
+
+  // ==================== ACTO EXTRA I: LAS MUJERES DE LA CATALANA (PUERTO SAN JULIÁN · 17 DE FEBRERO DE 1922) ====================
+  {
+    id: 'pamphlet_5_1',
+    actId: 5,
+    x: 960,
+    y: 472,
+    publication: 'Crónica de Puerto San Julián · 17 de febrero de 1922',
+    quoteSource: 'Testimonio histórico · El rechazo en el prostíbulo «La Catalana» (1922)',
+    dateLabel: '17 de febrero de 1922',
+    title: '«¡Con asesinos no!»: las cinco mujeres de La Catalana',
+    excerpt:
+      '«¡Fuera de acá, asesinos! No nos acostamos con los que fusilaron a los peones en el campo.»',
+    historicalNote:
+      'El 17 de febrero de 1922, cuando una partida de soldados del 10° de Caballería regresaba de reprimir la huelga rural y pretendió ingresar de franco al prostíbulo «La Catalana» en Puerto San Julián, sus cinco pupilas —Consuelo García, Ángela Fortunato, Amalia Rodríguez, María Juliache y Maud Foster— se negaron unánimemente a atenderlos y los expulsaron a escobazos y objetos de la cuadra bajo la regencia de Paulina Rovira.',
+    locationHint: 'Acto Extra I · Techo de chapa en la calle de Puerto San Julián',
+  },
+  {
+    id: 'pamphlet_5_2',
+    actId: 5,
+    x: 2880,
+    y: 472,
+    publication: 'Archivo de la Memoria Austral · Osvaldo Bayer',
+    quoteSource: 'Registro policial y memoria oral de Puerto San Julián (1922)',
+    dateLabel: 'Febrero de 1922',
+    title: 'Maud Foster: destierro, dignidad y memoria en San Julián',
+    excerpt:
+      '«Detenidas por la policía local e interrogadas por desacato moral, ninguna pidió disculpas; fueron desterradas de la localidad, aunque Maud Foster regresó años después y hoy descansa en San Julián.»',
+    historicalNote:
+      'Mientras buena parte de los notables locales agasajaba a los oficiales del 10° de Caballería, fueron cinco trabajadoras sexuales —en su mayoría hijas de obreros e inmigrantes— quienes señalaron públicamente los crímenes de la estepa. Tras ser arrestadas por una comisión policial, sufrieron el destierro del pueblo. Años más tarde, Maud Foster volvió a establecerse en Puerto San Julián, donde su gesto pasó a la memoria popular patagónica.',
+    locationHint: 'Acto Extra I · Techo del galpón frente a la esquina del puerto',
+  },
+
+  // ==================== ACTO EXTRA II: KURT WILCKENS · CALLE FITZ ROY (27 DE ENERO DE 1923) ====================
+  {
+    id: 'pamphlet_6_1',
+    actId: 6,
+    x: 1122,
+    y: 542,
+    publication: 'Prensa Libertaria · Buenos Aires, enero de 1923',
+    quoteSource: 'Declaración de Kurt Gustav Wilckens tras su detención (1923)',
+    dateLabel: '27 de enero de 1923',
+    title: '«No es por venganza»: el gesto en la calle Fitz Roy 2461',
+    excerpt:
+      '«Él no fue el único culpable, pero sobre él recaía la responsabilidad de haber fusilado sin juicio a cientos de peones en la Patagonia. Esperé para no herir a una niña que pasaba por la vereda.»',
+    historicalNote:
+      'En la mañana del 27 de enero de 1923, el obrero alemán y militante pacifista Kurt Gustav Wilckens aguardó frente al domicilio de Fitz Roy 2461, en Palermo, Buenos Aires. Al salir el teniente coronel Héctor Benigno Varela —jefe de las represiones en Santa Cruz—, Wilckens contuvo el lanzamiento hasta que una niña del barrio quedó fuera de peligro, arrojó un artefacto casero y efectuó cuatro disparos de revólver antes de entregarse sin resistir al agente de la esquina.',
+    locationHint: 'Acto Extra II · Cajones sobre la vereda de Palermo rumbo a Fitz Roy',
+  },
+  {
+    id: 'pamphlet_6_2',
+    actId: 6,
+    x: 2425,
+    y: 595,
+    publication: 'Crónica Obrera · Penitenciaría Nacional (junio de 1923)',
+    quoteSource: 'Registro histórico · El asesinato de Kurt Wilckens en prisión (1923)',
+    dateLabel: '15 de junio de 1923',
+    title: 'La emboscada en la Penitenciaría Nacional y la huelga general',
+    excerpt:
+      '«Mientras dormía convaleciente en su celda de la Penitenciaría Nacional, fue asesinado a balazos con complicidad carcelaria por un integrante de la Liga Patriótica.»',
+    historicalNote:
+      'Tras entregarse pacíficamente en Fitz Roy 2461, Kurt Wilckens quedó alojado en la Penitenciaría Nacional de la calle Las Heras recuperándose de sus heridas. El 15 de junio de 1923, Jorge Ernesto Pérez Millán Temperley —miembro de la Liga Patriótica Argentina y expariente político de los sectores represivos del sur— ingresó armado al pabellón gracias a complicidades internas y lo asesinó mientras dormía, desatando una huelga general de repudio en Buenos Aires.',
+    locationHint: 'Acto Extra II · Vereda de la cuadra antes de Fitz Roy 2461',
   },
 ];
 
@@ -187,22 +269,22 @@ export const HISTORICAL_EPILOGUE: {
   intro: string;
   sections: EpilogueSection[];
 } = {
-  subtitle: 'Epílogo histórico · Noviembre de 1918 – 1956',
-  title: 'Del Canal Beagle a la memoria obrera',
+  subtitle: 'Epílogo histórico · Santa Cruz, 1921 – 1923',
+  title: 'Memoria de las huelgas australes',
   intro:
-    'Tras burlar los reflectores y la ventisca de Ushuaia junto a Apolinario Barrera, el bote se abre paso entre las aguas heladas del Canal Beagle. En la historia real, su fuga se volvió un símbolo imborrable de solidaridad libertaria frente al encierro del fin del mundo.',
+    'Tras los combates y las entregas pactadas sobre las vías del ramal de Deseado, la represión encabezada por el 10° de Caballería se extendió por todo el territorio de Santa Cruz. La memoria obrera conservó los nombres de quienes cayeron y de quienes lograron cruzar la cordillera.',
   sections: [
     {
-      period: '7 de noviembre de 1918 · 5 días libre',
-      text: 'Simón y Apolinario cruzaron el Beagle por aguas australes, pero tras cinco días de fuga fueron interceptados en la costa chilena cerca de Punta Arenas; luego permaneció detenido más de dos semanas en Chile hasta ser devuelto al penal de Ushuaia bajo estricto aislamiento.',
+      period: 'Diciembre de 1921 · Represión en Santa Cruz',
+      text: 'Luego de la traición en Estación Jaramillo y los fusilamientos masivos en La Anita y otras estancias, cientos de peones rurales, carreros y militantes de la FORA fueron ejecutados sin juicio sumario por las patrullas militares y las ligas patronales.',
     },
     {
-      period: '14 de abril de 1930 · El indulto',
-      text: 'Una vasta campaña popular, obrera y estudiantil bajo la consigna «¡Libertad a Radowitzky!» obligó al presidente Hipólito Yrigoyen a firmar el indulto tras más de veinte años de presidio.',
+      period: 'Enero de 1922 · La fuga de Antonio Soto',
+      text: 'Después de sostener la última asamblea en Estancia La Anita, Antonio Soto y un grupo de sobrevivientes cabalgaron por pasos cordilleranos hasta alcanzar territorio chileno, burlando las partidas de frontera y salvando el testimonio directo de la huelga.',
     },
     {
-      period: '1931–1956 · Uruguay, España y México',
-      text: 'Expulsado al Uruguay, sobrevivió a las cárceles de la dictadura de Terra, combatió junto a las columnas libertarias durante la Revolución Española (1936–1939) y falleció en Ciudad de México el 29 de febrero de 1956.',
+      period: '1923 · Denuncia y memoria obrera',
+      text: 'Pese al silencio oficial de la gran prensa, los periódicos obreros denunciaron las matanzas en la estepa y las investigaciones históricas posteriores —entre ellas la obra fundamental de Osvaldo Bayer— rescataron la verdad de los fusilamientos y la dignidad de las huelgas patagónicas.',
     },
   ],
 };

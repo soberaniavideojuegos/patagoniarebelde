@@ -23,11 +23,12 @@ interface RuntimeGuard {
   speed: number;
   visionRange: number;
   dir: 1 | -1;
-  kind: 'police' | 'warden' | 'liga';
+  kind: 'police' | 'warden' | 'liga' | 'soldier';
   hp: number;
   maxHp: number;
   hasShield: boolean;
   isShooter: boolean;
+  isMgGunner: boolean;
   isEscort: boolean;
   keyGateId?: string;
   keyStolen: boolean;
@@ -50,6 +51,9 @@ interface RuntimeGuard {
   walkPhase: number;
   moving: boolean;
   moveSpeed: number;
+  offDuty: boolean;
+  fleeing: boolean;
+  fledOffscreen: boolean;
 }
 
 interface RuntimeBullet {
@@ -58,6 +62,35 @@ interface RuntimeBullet {
   vx: number;
   vy: number;
   active: boolean;
+  highShot?: boolean;
+  dodgedByCrouch?: boolean;
+  fromPlayer?: boolean;
+  fromTrain?: boolean;
+}
+
+interface RuntimeMountedPatrol {
+  id: string;
+  triggerX: number;
+  endX: number;
+  coatStyle: 'dark' | 'tordillo';
+  state: 'idle' | 'chasing' | 'retreating' | 'cleared';
+  x: number;
+  y: number;
+  vx: number;
+  dir: 1 | -1;
+  animPhase: number;
+  idlePhase: number;
+  tailPhase: number;
+  pitch: number;
+  hoofStep: number;
+  jumpOffsetY: number;
+  jumpVy: number;
+  jumpedObstacles: Record<string, number>;
+  shotCooldown: number;
+  aimTimer: number;
+  aimTotal: number;
+  shotFlashTimer: number;
+  hiddenBreakTimer: number;
 }
 
 interface KeyDropPickup {
@@ -85,6 +118,11 @@ interface RuntimeAlly {
   ducking: boolean;
   moving: boolean;
   moveSpeed: number;
+  meleeAnim: number;
+  meleeCooldown: number;
+  overwhelmedTimer: number;
+  dispersing?: boolean;
+  displayName?: string;
 }
 
 interface RuntimeCivilian {
@@ -263,7 +301,7 @@ export class GameEngine {
   private backdropLoaded = false;
 
   // Input state
-  private held = { left: false, right: false, down: false, up: false };
+  private held = { left: false, right: false, down: false, up: false, crouchAlt: false };
   private jumpBuffer = 0;
   private interactBuffer = 0;
   private throwBuffer = 0;
@@ -313,6 +351,10 @@ export class GameEngine {
   private shiftHeld = false;
   private shiftHoldTime = 0;
   private mountedCombatWarnCooldown = 0;
+  private horseCrouching = false;
+  private horseDuckTimer = 0;
+  private horseDuckHoldTime = 0;
+  private patrolFirstAimHintShown = false;
   private horse: {
     x: number;
     y: number;
@@ -325,6 +367,9 @@ export class GameEngine {
     hoofStep: number;
     trampleCooldown: number;
     troughCooldowns: Record<string, number>;
+    stumbledBarricadeCooldowns: Record<string, number>;
+    stumbleTimer: number;
+    crouchBlend: number;
     tailPhase: number;
     pitch: number;
   } | null = null;
@@ -334,12 +379,18 @@ export class GameEngine {
   private maxHealth = 5;
   private stones = 4;
   private maxStones = 10;
+  private bulletsLeft = 0;
+  private maxBullets = 0;
+  private playerShotAnimTimer = 0;
   private defeatedGuards = 0;
   private warmth = 100;
   private freezeDamageTimer = 0;
   private stamina = 100;
   private maxStamina = 100;
   private staminaExhausted = false;
+  private horseStamina = 100;
+  private horseMaxStamina = 100;
+  private horseExhausted = false;
   private alertLevel = 0;
   private stealthState: 'visible' | 'hidden' | 'alert' | 'detected' = 'visible';
   private hasBomb = false;
@@ -347,7 +398,6 @@ export class GameEngine {
   private manhuntActive = false;
   private prisonAlertActive = false;
   private rescuedIds = new Set<string>();
-  private coalitionIds = new Set<string>();
   private activatedIds = new Set<string>();
   private usedStonePiles = new Set<string>();
   private collectedPamphlets = new Set<string>();
@@ -392,6 +442,38 @@ export class GameEngine {
     hitPlayerThisPass: false,
   };
 
+  // Combate de Estación Tehuelches (Acto III Zona 2): revólver contado, ametralladora Maxim/Vickers del 10° y señal de repliegue
+  private act3RevolverPickedUp = false;
+  private pendingAct3RevolverGrant = false;
+  private act3MgCleared = false;
+  private act3RetreatSignaled = false;
+  private act3RetreatRunners: Array<{
+    x: number;
+    y: number;
+    coverX: number;
+    dir: 1 | -1;
+    phase: number;
+    coat: string;
+    crouchedInCover?: boolean;
+  }> = [];
+  private trainBurst: {
+    state: 'cooldown' | 'telegraph' | 'firing';
+    timer: number;
+    dir: 1 | -1;
+    gunX: number;
+    gunY: number;
+    shotsRemaining: number;
+    shotTick: number;
+  } = {
+    state: 'cooldown',
+    timer: 2.6,
+    dir: -1,
+    gunX: 4470,
+    gunY: 552,
+    shotsRemaining: 0,
+    shotTick: 0,
+  };
+
   // Camera & FX
   private camX = 0;
   private camY = 0;
@@ -414,6 +496,7 @@ export class GameEngine {
   private allies: RuntimeAlly[] = [];
   private civilians: RuntimeCivilian[] = [];
   private cavalry: RuntimeCavalry[] = [];
+  private mountedPatrols: RuntimeMountedPatrol[] = [];
   private gates: GateObstacle[] = [];
   private interactables: Interactable[] = [];
   private looseStones: LooseStonePickup[] = [];
@@ -426,6 +509,41 @@ export class GameEngine {
   private particles: Particle[] = [];
   private weatherParticles: WeatherParticle[] = [];
   private lastWeatherCamX = 0;
+  private act4EscortOrderTriggered = false;
+  private act4EscortOrderTimer = 0;
+  private act4FordWarningShown = false;
+  private act4FordStumbleCooldown = 0;
+  private act4RetenHintShown = false;
+  private act5PatioWarnCooldown = 0;
+  private act5BriefingDone = false;
+  private act5PendingRallies = false;
+  private act5PendingDilemma = false;
+  private act5Wave = 0;
+  private act5WaveDelayTimer = 0;
+  private act5Breaches = 0;
+  private act5CommissionProgress = 0;
+  private act5CommissionHoldTimer = 0;
+  private act5DefenseMode: 'barricade' | 'frontline' = 'barricade';
+  private act5BarricadeHp = 0;
+  private act5BarricadeFlash = 0;
+  private act6Phase: 'approach' | 'after_blast' | 'arrest' = 'approach';
+  private act6VarelaX = 2705;
+  private act6VarelaWalking = false;
+  private act6TreeTargetX = 2775;
+  private act6VarelaStaggerStartX = 2705;
+  private act6VarelaStaggerTimer = 0;
+  private act6BlastSmokeTimer = 0;
+  private act6BlastCenterX = 2705;
+  private act6GirlX = 2620;
+  private act6GirlDir: 1 | -1 = 1;
+  private act6GirlPauseTimer = 1.1;
+  private act6VarelaHp = 3;
+  private act6VarelaHurtFlash = 0;
+  private act6SprintTimer = 0;
+  private act6SprintMax = 6.2;
+  private act6ArrestTimer = 0;
+  private act6ExtraTime = 0;
+  private act6GirlWarnCooldown = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -445,6 +563,8 @@ export class GameEngine {
     this.health = this.maxHealth;
     this.maxStones = this.difficulty.maxStones;
     this.stones = this.difficulty.startStones;
+    this.maxBullets = 0;
+    this.bulletsLeft = 0;
     this.callbacks = callbacks;
     if (callbacks.initialCollectedPamphlets) {
       for (const id of callbacks.initialCollectedPamphlets) {
@@ -466,12 +586,38 @@ export class GameEngine {
     this.isPhoneMode = isPhone;
   }
 
-  private get isFlyerAct(): boolean {
-    return this.act.ammoVariant === 'flyer';
+  private get isFaconGrande(): boolean {
+    return this.act.playerVariant === 'facon_grande';
   }
 
-  private get isMilitante(): boolean {
-    return this.act.playerVariant === 'militante';
+  private get isMaudFoster(): boolean {
+    return this.act.playerVariant === 'maud_foster';
+  }
+
+  private get isKurtWilckens(): boolean {
+    return this.act.playerVariant === 'kurt_wilckens';
+  }
+
+  private getAct5RalliedCount(): number {
+    return this.allies.filter((a) => a.rallied).length;
+  }
+
+  private getAct5WaveRemaining(): number {
+    return this.guards.filter((g) => !g.defeated && g.offDuty).length;
+  }
+
+  private getAct5BarricadeMaxHp(): number {
+    if (this.difficulty.id === 'easy') return 12;
+    if (this.difficulty.id === 'moderate') return 9;
+    return 7;
+  }
+
+  private getAct5Part2Remaining(): number {
+    if (!this.act5BriefingDone) return 1;
+    if (this.act5Wave < 4) {
+      return Math.max(1, this.getAct5WaveRemaining());
+    }
+    return 0;
   }
 
   private loadBackdrop(url: string): void {
@@ -491,8 +637,14 @@ export class GameEngine {
     this.weatherParticles = [];
     this.lastWeatherCamX = this.camX;
 
-    if (this.act.id === 1 || this.act.id === 2) {
-      // Actos I y II (Santa Cruz, 1920–1921): polvo frío patagónico y briznas finas de coirón volando en horizontal
+    if (
+      this.act.id === 1 ||
+      this.act.id === 2 ||
+      this.act.id === 3 ||
+      this.act.id === 4 ||
+      this.act.id === 5
+    ) {
+      // Actos I–IV (Santa Cruz y Cordillera, 1920–1921): polvo seco patagónico y briznas finas de coirón volando en horizontal
       for (let i = 0; i < 34; i++) {
         const depth = 0.45 + Math.random() * 0.7;
         this.weatherParticles.push({
@@ -523,58 +675,7 @@ export class GameEngine {
           phase: Math.random() * Math.PI * 2,
         });
       }
-    } else if (this.act.id === 3) {
-      // Acto III: Viento austral en ráfagas + ventisca y cristales de nieve
-      for (let i = 0; i < 42; i++) {
-        const depth = 0.45 + Math.random() * 0.75;
-        this.weatherParticles.push({
-          kind: 'wind_streak',
-          x: Math.random() * 1900,
-          y: Math.random() * LOGICAL_HEIGHT,
-          vx: -540 - depth * 360 - Math.random() * 140,
-          vy: (Math.random() - 0.5) * 24,
-          depth,
-          size: 1.0 + depth * 0.95,
-          length: 52 + depth * 68 + Math.random() * 35,
-          alpha: 0.12 + depth * 0.22,
-          phase: Math.random() * Math.PI * 2,
-        });
-      }
-      for (let i = 0; i < 115; i++) {
-        const depth = 0.35 + Math.random() * 0.8;
-        const lowDrift = i < 28;
-        this.weatherParticles.push({
-          kind: 'snow',
-          x: Math.random() * 1900,
-          y: lowDrift ? 510 + Math.random() * 170 : Math.random() * LOGICAL_HEIGHT,
-          vx: -175 - depth * 140 - Math.random() * 60,
-          vy: lowDrift ? 12 + Math.random() * 24 : 36 + depth * 46 + Math.random() * 22,
-          depth,
-          size: lowDrift ? 1.6 + Math.random() * 1.8 : 1.3 + depth * 2.1,
-          length: 0,
-          alpha: 0.24 + depth * 0.44,
-          phase: Math.random() * Math.PI * 2,
-        });
-      }
-      // Acto III: Pequeñas partículas de polvo helado, ceniza de brasero y arenilla del patio austral
-      for (let i = 0; i < 58; i++) {
-        const depth = 0.45 + Math.random() * 0.85;
-        const nearYard = i < 26;
-        this.weatherParticles.push({
-          kind: 'frost_dust',
-          x: Math.random() * 1900,
-          y: nearYard ? 430 + Math.random() * 215 : Math.random() * LOGICAL_HEIGHT,
-          vx: -115 - depth * 95 - Math.random() * 45,
-          vy: (Math.random() - 0.52) * 26,
-          depth,
-          size: 0.85 + Math.random() * 1.25,
-          length: 0,
-          alpha: 0.18 + Math.random() * 0.28,
-          phase: Math.random() * Math.PI * 2,
-        });
-      }
     } else {
-      // Acto II (mañana primaveral del 14 de noviembre de 1909): motas doradas y polvo urbano matinal
       for (let i = 0; i < 36; i++) {
         const depth = 0.4 + Math.random() * 0.7;
         this.weatherParticles.push({
@@ -606,29 +707,12 @@ export class GameEngine {
           phase: Math.random() * Math.PI * 2,
         });
       }
-      if (this.act.id === 4) {
-        for (let i = 0; i < 18; i++) {
-          const depth = 0.5 + Math.random() * 0.6;
-          this.weatherParticles.push({
-            kind: 'leaf',
-            x: Math.random() * 1900,
-            y: Math.random() * LOGICAL_HEIGHT,
-            vx: -38 - depth * 28,
-            vy: 14 + Math.random() * 20,
-            depth,
-            size: 2.6 + depth * 1.8,
-            length: 0,
-            alpha: 0.35 + depth * 0.25,
-            phase: Math.random() * Math.PI * 2,
-          });
-        }
-      }
     }
   }
 
   private seedLooseGroundStones(): void {
     this.looseStones = [];
-    // Scarce tactical cobblestones (or flyer bundles in Acto Extra)
+    // Scarce tactical stones
     const spots = [520, 1980, 3920, 5240];
     for (const x of spots) {
       if (x >= this.act.worldWidth - 320) continue;
@@ -636,7 +720,7 @@ export class GameEngine {
         id: `ls_${x}`,
         x,
         y: 600,
-        amount: this.isFlyerAct ? 3 : 2,
+        amount: 2,
         collected: false,
         bobOffset: Math.random() * Math.PI * 2,
       });
@@ -654,8 +738,50 @@ export class GameEngine {
       this.maxHealth = this.difficulty.maxHealth;
       this.maxStones = this.difficulty.maxStones;
       this.stones = this.difficulty.startStones;
+      this.maxBullets = 0;
+      this.bulletsLeft = 0;
       this.rescuedIds.clear();
-      this.coalitionIds.clear();
+      this.act3RevolverPickedUp = false;
+      this.pendingAct3RevolverGrant = false;
+      this.act3MgCleared = false;
+      this.act3RetreatSignaled = false;
+      this.act3RetreatRunners = [];
+      this.act4EscortOrderTriggered = false;
+      this.act4EscortOrderTimer = 0;
+      this.act4FordWarningShown = false;
+      this.act4FordStumbleCooldown = 0;
+      this.act4RetenHintShown = false;
+      this.act5PatioWarnCooldown = 0;
+      this.act5BriefingDone = false;
+      this.act5PendingRallies = false;
+      this.act5PendingDilemma = false;
+      this.act5Wave = 0;
+      this.act5WaveDelayTimer = 0;
+      this.act5Breaches = 0;
+      this.act5CommissionProgress = 0;
+      this.act5CommissionHoldTimer = 0;
+      this.act5DefenseMode = 'barricade';
+      this.act5BarricadeHp = 0;
+      this.act5BarricadeFlash = 0;
+      this.act6Phase = 'approach';
+      this.act6VarelaX = 2705;
+      this.act6VarelaWalking = false;
+      this.act6TreeTargetX = 2775;
+      this.act6VarelaStaggerStartX = 2705;
+      this.act6VarelaStaggerTimer = 0;
+      this.act6BlastSmokeTimer = 0;
+      this.act6BlastCenterX = 2705;
+      this.act6GirlX = 2620;
+      this.act6GirlDir = 1;
+      this.act6GirlPauseTimer = 1.1;
+      this.act6VarelaHp = this.difficulty.id === 'easy' ? 2 : 3;
+      this.act6VarelaHurtFlash = 0;
+      this.act6SprintTimer = 0;
+      this.act6SprintMax =
+        this.difficulty.id === 'easy' ? 7.5 : this.difficulty.id === 'moderate' ? 6.2 : 5.2;
+      this.act6ArrestTimer = 0;
+      this.act6ExtraTime = 0;
+      this.act6GirlWarnCooldown = 0;
       this.activatedIds.clear();
       this.usedStonePiles.clear();
       this.collectedKeys.clear();
@@ -734,6 +860,11 @@ export class GameEngine {
         ducking: false,
         moving: false,
         moveSpeed: 0,
+        meleeAnim: 0,
+        meleeCooldown: 0.4 + Math.random() * 0.4,
+        overwhelmedTimer: 0,
+        dispersing: false,
+        displayName: a.displayName,
       }));
       this.guards = this.act.guards.map((g) => {
         const baseHp = g.hp ?? 2;
@@ -746,6 +877,7 @@ export class GameEngine {
           maxHp: hp,
           hasShield: Boolean(g.hasShield),
           isShooter: Boolean(g.isShooter),
+          isMgGunner: Boolean(g.isMgGunner),
           isEscort: Boolean(g.isEscort),
           keyGateId: g.keyGateId,
           keyStolen: false,
@@ -768,6 +900,9 @@ export class GameEngine {
           walkPhase: Math.random() * Math.PI * 2,
           moving: false,
           moveSpeed: 0,
+          offDuty: Boolean(g.offDuty),
+          fleeing: false,
+          fledOffscreen: false,
         };
       });
       this.civilians = [];
@@ -791,7 +926,7 @@ export class GameEngine {
         a.moveSpeed = 0;
         a.ducking = false;
         a.throwAnim = 0;
-        if (!a.rallied) {
+        if (!a.rallied && !a.dispersing) {
           const origAlly = this.act.allies.find((oa) => oa.id === a.id);
           if (origAlly) {
             a.x = origAlly.x;
@@ -822,9 +957,62 @@ export class GameEngine {
           g.investigateTimer = 0;
           g.pauseTimer = 0;
           g.glancedBack = false;
+        } else if (g.fleeing) {
+          g.fledOffscreen = true;
         }
       }
-      this.stones = Math.max(this.stones, Math.min(this.difficulty.startStones, 3));
+      if (this.act.id === 5 && this.act5BriefingDone) {
+        this.guards = this.guards.filter((g) => !g.offDuty);
+        this.act5Breaches = 0;
+        this.act5CommissionProgress = 0;
+        this.act5CommissionHoldTimer = 0;
+        this.act5BarricadeHp =
+          this.act5DefenseMode === 'barricade' ? this.getAct5BarricadeMaxHp() : 0;
+        this.act5BarricadeFlash = 0;
+        this.act5Wave = 1;
+        this.act5WaveDelayTimer = 0.7;
+        const patioSlots =
+          this.act5DefenseMode === 'frontline'
+            ? [1845, 1925, 2005, 2085]
+            : [1730, 1825, 1920, 2015];
+        this.allies.forEach((a, idx) => {
+          a.rallied = true;
+          a.x = patioSlots[idx] ?? 1860;
+          a.y = 600;
+          a.dir = 1;
+          a.moving = false;
+          a.meleeAnim = 0;
+          a.meleeCooldown = 0.6 + idx * 0.2;
+          a.throwCooldown = 1.0 + idx * 0.25;
+          a.overwhelmedTimer = 0;
+        });
+        this.usedStonePiles.delete('sp5_2');
+        this.usedStonePiles.delete('sp5_3');
+        this.stones = Math.max(this.stones, Math.min(this.maxStones, 4));
+      } else if (this.act.id === 6 && this.activeCheckpointIdx >= 1) {
+        this.act6Phase = 'approach';
+        this.act6VarelaX = 2705;
+        this.act6VarelaWalking = true;
+        this.act6TreeTargetX = 2775;
+        this.act6VarelaStaggerStartX = 2705;
+        this.act6VarelaStaggerTimer = 0;
+        this.act6BlastSmokeTimer = 0;
+        this.act6BlastCenterX = 2705;
+        this.act6GirlX = 2620;
+        this.act6GirlDir = 1;
+        this.act6GirlPauseTimer = 1.1;
+        this.act6VarelaHp = this.difficulty.id === 'easy' ? 2 : 3;
+        this.act6VarelaHurtFlash = 0;
+        this.act6SprintTimer = 0;
+        this.act6ArrestTimer = 0;
+        this.act6GirlWarnCooldown = 0;
+        this.maxBullets = 0;
+        this.bulletsLeft = 0;
+        this.bombProjectile = null;
+        this.stones = Math.max(this.stones, Math.min(this.difficulty.startStones, 3));
+      } else {
+        this.stones = Math.max(this.stones, Math.min(this.difficulty.startStones, 3));
+      }
     }
 
     const cp = this.act.checkpoints[this.activeCheckpointIdx] || {
@@ -849,9 +1037,24 @@ export class GameEngine {
     this.shiftHeld = false;
     this.shiftHoldTime = 0;
     this.mountedCombatWarnCooldown = 0;
+    this.act5PatioWarnCooldown = 0;
+    this.horseCrouching = false;
+    this.horseDuckTimer = 0;
+    this.horseDuckHoldTime = 0;
+    if (fullReset) {
+      this.patrolFirstAimHintShown = false;
+    }
 
-    if (this.act.id === 2) {
-      const horseSpawnX = Math.min(this.act.worldWidth - 90, cp.x + 86);
+    if (this.act.id === 2 || this.act.id === 4) {
+      const convenio = this.act.interactables.find((i) => i.id === 'hist2_convenio');
+      const horseSpawnX =
+        this.act.id === 4
+          ? cp.x >= 4350
+            ? Math.min(this.act.worldWidth - 90, cp.x + 86)
+            : 4360
+          : this.activeCheckpointIdx === 0 && convenio
+            ? Math.min(this.act.worldWidth - 90, Math.round(convenio.x + convenio.w / 2 + 220))
+            : Math.min(this.act.worldWidth - 90, cp.x + 86);
       this.horse = {
         x: horseSpawnX,
         y: cp.y,
@@ -864,6 +1067,9 @@ export class GameEngine {
         hoofStep: 0,
         trampleCooldown: 0,
         troughCooldowns: {},
+        stumbledBarricadeCooldowns: {},
+        stumbleTimer: 0,
+        crouchBlend: 0,
         tailPhase: 0.2,
         pitch: 0,
       };
@@ -876,6 +1082,9 @@ export class GameEngine {
     this.maxStamina = 100;
     this.stamina = 100;
     this.staminaExhausted = false;
+    this.horseMaxStamina = 100;
+    this.horseStamina = 100;
+    this.horseExhausted = false;
     this.alertLevel = 0;
     this.stealthState = 'visible';
     this.invulnTimer = 0.85;
@@ -917,6 +1126,46 @@ export class GameEngine {
       wheelAngle: 0,
       hitPlayerThisPass: false,
     };
+    this.playerShotAnimTimer = 0;
+    this.act3RetreatRunners = [];
+    this.trainBurst = {
+      state: 'cooldown',
+      timer: this.difficulty.id === 'easy' ? 3.2 : this.difficulty.id === 'moderate' ? 2.5 : 2.0,
+      dir: -1,
+      gunX: 4470,
+      gunY: 552,
+      shotsRemaining: 0,
+      shotTick: 0,
+    };
+    if (!fullReset && this.act.id === 3) {
+      if (cp.x >= 5560) {
+        this.act3RevolverPickedUp = true;
+        this.pendingAct3RevolverGrant = false;
+        this.act3MgCleared = true;
+        this.act3RetreatSignaled = true;
+        for (const g of this.guards) {
+          if (g.isMgGunner) g.defeated = true;
+        }
+      } else if (
+        cp.x >= 2500 &&
+        !this.act3MgCleared &&
+        (this.act3RevolverPickedUp || this.triggeredDialogueIds.has('dt3_tehuelches'))
+      ) {
+        this.act3RevolverPickedUp = true;
+        this.pendingAct3RevolverGrant = false;
+        this.maxBullets = this.difficulty.id === 'easy' ? 4 : 3;
+        this.bulletsLeft = this.maxBullets;
+      }
+    }
+    if (!fullReset && this.act.id === 4) {
+      if (cp.x >= 4400) {
+        this.act4EscortOrderTriggered = true;
+        this.act4EscortOrderTimer = 0;
+      } else {
+        this.act4EscortOrderTriggered = false;
+        this.act4EscortOrderTimer = 0;
+      }
+    }
 
     this.cavalry = this.act.cavalry.map((c) => ({
       ...c,
@@ -928,6 +1177,34 @@ export class GameEngine {
       gallopPhase: 0,
     }));
 
+    this.mountedPatrols =
+      (this.act.id === 2 || this.act.id === 4) && this.act.mountedPatrolZones
+        ? this.act.mountedPatrolZones.map((z) => ({
+            id: z.id,
+            triggerX: z.triggerX,
+            endX: z.endX,
+            coatStyle: z.coatStyle ?? 'dark',
+            state: z.endX <= cp.x + 80 ? 'cleared' : 'idle',
+            x: z.triggerX - 240,
+            y: 600,
+            vx: 0,
+            dir: 1,
+            animPhase: 0,
+            idlePhase: 0.3,
+            tailPhase: 0.5,
+            pitch: 0,
+            hoofStep: 0,
+            jumpOffsetY: 0,
+            jumpVy: 0,
+            jumpedObstacles: {},
+            shotCooldown: 2.2,
+            aimTimer: 0,
+            aimTotal: 1.35,
+            shotFlashTimer: 0,
+            hiddenBreakTimer: 0,
+          }))
+        : [];
+
     this.snapCamera();
     this.emitHud();
   }
@@ -938,11 +1215,48 @@ export class GameEngine {
     this.paused = false;
   }
 
+  public onDialogueClosed(): void {
+    if (this.pendingAct3RevolverGrant) {
+      this.pendingAct3RevolverGrant = false;
+      if (!this.act3RevolverPickedUp) {
+        this.act3RevolverPickedUp = true;
+        this.maxBullets = this.difficulty.id === 'easy' ? 4 : 3;
+        this.bulletsLeft = this.maxBullets;
+        chiptune.playSfx('empty_click', 0.95);
+        this.spawnSparkles(this.px + PLAYER_W / 2, this.py + 18, '#f2ca68');
+        this.addCallout(
+          this.px + PLAYER_W / 2,
+          this.py - 24,
+          'Revólver cargado · Q / Clic: Disparar',
+          '#f2ca68',
+          2.8
+        );
+        this.emitHud();
+      }
+    }
+    if (this.act.id === 5 && this.act5PendingRallies) {
+      this.act5PendingRallies = false;
+      this.activeCheckpointIdx = Math.max(this.activeCheckpointIdx, 1);
+      for (const a of this.allies) {
+        if (!a.rallied) {
+          a.rallied = true;
+          a.dir = 1;
+          this.spawnSparkles(a.x, a.y - 45, '#c82828');
+        }
+      }
+      chiptune.playSfx('rally');
+      this.addCallout(1790, 520, '¡Las 5 de La Catalana cierran filas!', '#e09f3e', 2.2);
+      this.emitHud();
+    }
+  }
+
   public setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) {
       this.clearHeldInputs();
       chiptune.stopWindGust();
+    } else if (this.pendingAct3RevolverGrant || this.act5PendingRallies) {
+      this.onDialogueClosed();
     }
   }
 
@@ -991,6 +1305,7 @@ export class GameEngine {
     this.held.right = false;
     this.held.down = false;
     this.held.up = false;
+    this.held.crouchAlt = false;
   }
 
   private handleKeyDown = (e: KeyboardEvent) => {
@@ -1002,6 +1317,10 @@ export class GameEngine {
     } else if (code === 'ArrowRight' || code === 'KeyD') {
       this.held.right = true;
     } else if (code === 'ArrowDown' || code === 'KeyS') {
+      if (this.horse?.mounted && !e.repeat) {
+        this.horseDuckTimer = 0.78;
+        this.horseDuckHoldTime = 0;
+      }
       this.held.down = true;
     } else if (code === 'ArrowUp' || code === 'KeyW') {
       if (!this.held.up) {
@@ -1024,7 +1343,15 @@ export class GameEngine {
       this.shiftHoldTime = 0;
       this.togglePaceMode();
     } else if (code === 'KeyC' || code === 'ControlLeft') {
-      this.dodgeBuffer = 0.14;
+      if (this.horse?.mounted) {
+        if (!e.repeat) {
+          this.horseDuckTimer = 0.78;
+          this.horseDuckHoldTime = 0;
+        }
+        this.held.crouchAlt = true;
+      } else {
+        this.dodgeBuffer = 0.14;
+      }
     }
   };
 
@@ -1032,8 +1359,17 @@ export class GameEngine {
     const code = e.code;
     if (code === 'ArrowLeft' || code === 'KeyA') this.held.left = false;
     else if (code === 'ArrowRight' || code === 'KeyD') this.held.right = false;
-    else if (code === 'ArrowDown' || code === 'KeyS') this.held.down = false;
-    else if (code === 'ArrowUp' || code === 'KeyW') this.held.up = false;
+    else if (code === 'ArrowDown' || code === 'KeyS') {
+      this.held.down = false;
+      if (this.horse?.mounted && !this.held.crouchAlt && this.horseDuckHoldTime > 0.24) {
+        this.horseDuckTimer = 0;
+      }
+    } else if (code === 'KeyC' || code === 'ControlLeft') {
+      this.held.crouchAlt = false;
+      if (this.horse?.mounted && !this.held.down && this.horseDuckHoldTime > 0.24) {
+        this.horseDuckTimer = 0;
+      }
+    } else if (code === 'ArrowUp' || code === 'KeyW') this.held.up = false;
     else if (code === 'ShiftLeft' || code === 'ShiftRight') {
       // Si mantuvo Shift apretado montado (>0.45s), al soltar vuelve suavemente a trote
       if (this.horse?.mounted && this.shiftHoldTime > 0.45 && this.paceMode === 'run') {
@@ -1104,7 +1440,7 @@ export class GameEngine {
     if (this.paused || this.ended) return;
     const cx = this.px + PLAYER_W / 2;
     const cy = this.py + this.currentHeight() / 2;
-    const maxReach = this.isFlyerAct ? 64 : 74;
+    const maxReach = 74;
     const hasFrontGuard = this.guards.some(
       (g) => !g.defeated && (g.x - cx) * this.facing > -12 && Math.abs(g.x - cx) < maxReach && Math.abs(g.y - 30 - cy) < 56
     );
@@ -1149,7 +1485,16 @@ export class GameEngine {
   ): 'throw' | 'jump' {
     if (this.paused || this.ended) return 'jump';
     const world = this.clientToWorld(clientX, clientY);
-    if (this.stones > 0 && (allowGuardSnap || allowSceneThrow)) {
+    const act6VarelaNowX = this.getAct6VarelaCurrentX();
+    if ((this.stones > 0 || ((this.act.id === 3 || this.act.id === 6) && (this.bulletsLeft > 0 || (this.act.id === 6 && this.act6Phase === 'approach' && Math.abs(this.px + PLAYER_W / 2 - act6VarelaNowX) <= 275)))) && (allowGuardSnap || allowSceneThrow)) {
+      if (this.act.id === 6 && this.act6Phase === 'after_blast' && this.bulletsLeft > 0) {
+        if (Math.hypot(world.x - act6VarelaNowX, world.y - 570) < 120) {
+          this.launchPlayerStone(act6VarelaNowX, 572);
+        } else {
+          this.launchPlayerStone(world.x, world.y);
+        }
+        return 'throw';
+      }
       if (allowGuardSnap) {
         let nearestGuard: RuntimeGuard | null = null;
         let bestDist = 74;
@@ -1182,7 +1527,7 @@ export class GameEngine {
   public togglePaceMode(): void {
     if (this.paused || this.ended) return;
     const mounted = Boolean(this.horse?.mounted);
-    if (mounted && this.paceMode === 'walk' && this.staminaExhausted) {
+    if (mounted && this.paceMode === 'walk' && this.horseExhausted) {
       if (this.staminaWarnCooldown <= 0) {
         this.staminaWarnCooldown = 1.1;
         this.addCallout(this.px + PLAYER_W / 2, this.py - 44, '¡Caballo agotado!', '#e09f3e');
@@ -1205,9 +1550,20 @@ export class GameEngine {
     this.emitHud();
   }
   public whistleHorse(): void {
-    if (this.paused || this.ended || this.act.id !== 2 || !this.horse) return;
+    if (this.paused || this.ended || (this.act.id !== 2 && this.act.id !== 4) || !this.horse) return;
     if (this.horse.mounted) return;
     const cx = this.px + PLAYER_W / 2;
+    if (this.act.id === 4 && cx < 4250 && this.horse.x >= 4300) {
+      this.addCallout(
+        cx,
+        this.py - 22,
+        this.rescuedIds.has('hist4_sobreviviente')
+          ? 'Los caballos aguardan tras el corral exterior'
+          : 'Mantén el perfil bajo en este sector',
+        '#d5c8b6'
+      );
+      return;
+    }
     chiptune.playSfx('horse_whistle');
     if (Math.abs(cx - this.horse.x) <= 92) {
       this.addCallout(this.horse.x, this.horse.y - 78, 'El caballo ya está junto a ti', '#d5c8b6');
@@ -1263,8 +1619,7 @@ export class GameEngine {
 
   private update(dt: number): void {
     this.worldTime += dt;
-    this.searchlightTime +=
-      dt * (this.act.id === 3 && this.prisonAlertActive ? 1.55 : 1.0) * this.searchlightAlertMult;
+    this.searchlightTime += dt * this.searchlightAlertMult;
     this.elapsedSeconds += dt;
 
     if (this.hitstopTimer > 0) {
@@ -1289,6 +1644,7 @@ export class GameEngine {
     if (this.dodgeTimer > 0) this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     if (this.throwAnimTimer > 0) this.throwAnimTimer = Math.max(0, this.throwAnimTimer - dt);
+    if (this.playerShotAnimTimer > 0) this.playerShotAnimTimer = Math.max(0, this.playerShotAnimTimer - dt);
     if (this.meleeAnimTimer > 0) this.meleeAnimTimer = Math.max(0, this.meleeAnimTimer - dt);
     if (this.meleeCooldown > 0) this.meleeCooldown = Math.max(0, this.meleeCooldown - dt);
     if (this.throwCooldown > 0) this.throwCooldown = Math.max(0, this.throwCooldown - dt);
@@ -1304,6 +1660,16 @@ export class GameEngine {
     if (this.daylightSuspicionCalloutCooldown > 0)
       this.daylightSuspicionCalloutCooldown = Math.max(0, this.daylightSuspicionCalloutCooldown - dt);
     if (this.hazardCooldown > 0) this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    if (this.act5PatioWarnCooldown > 0) {
+      this.act5PatioWarnCooldown = Math.max(0, this.act5PatioWarnCooldown - dt);
+    }
+    if (this.act5BarricadeFlash > 0) {
+      this.act5BarricadeFlash = Math.max(0, this.act5BarricadeFlash - dt * 4);
+    }
+
+    if (this.act6GirlWarnCooldown > 0) {
+      this.act6GirlWarnCooldown = Math.max(0, this.act6GirlWarnCooldown - dt);
+    }
 
     this.squashX += (1 - this.squashX) * Math.min(1, dt * 14);
     this.squashY += (1 - this.squashY) * Math.min(1, dt * 14);
@@ -1322,7 +1688,44 @@ export class GameEngine {
     this.updateAllies(dt);
     this.updateGuards(dt);
     this.updateCavalry(dt);
+    this.updateMountedPatrols(dt);
     this.updateLigaCar(dt);
+    this.updateTrainBursts(dt);
+    this.updateAct3RetreatRunners(dt);
+    this.updateAct5Defense(dt);
+    this.updateAct6Scene(dt);
+    if (this.act.id === 4) {
+      const pCenterX = this.px + PLAYER_W / 2;
+      const ditchGuard = this.guards.find((g) => g.id === 's4_3');
+      const guardCanSpeak = Boolean(ditchGuard && !ditchGuard.defeated && ditchGuard.stunTimer <= 0);
+      if (
+        !this.act4EscortOrderTriggered &&
+        guardCanSpeak &&
+        Math.abs(pCenterX - 3140) <= 300
+      ) {
+        this.act4EscortOrderTriggered = true;
+        this.act4EscortOrderTimer = 4.6;
+      }
+      if (!guardCanSpeak && this.act4EscortOrderTimer > 0) {
+        this.act4EscortOrderTimer = 0;
+      }
+      if (this.act4EscortOrderTimer > 0) {
+        this.act4EscortOrderTimer = Math.max(0, this.act4EscortOrderTimer - dt);
+      }
+      if (this.act4FordStumbleCooldown > 0) {
+        this.act4FordStumbleCooldown = Math.max(0, this.act4FordStumbleCooldown - dt);
+      }
+      if (!this.act4RetenHintShown && this.horse?.mounted && pCenterX >= 12720) {
+        this.act4RetenHintShown = true;
+        this.addCallout(
+          pCenterX,
+          this.py - 56,
+          'Retén fronterizo · Desmontá [E] para cruzar a pie',
+          '#e09f3e',
+          3.2
+        );
+      }
+    }
     this.updateCarriage(dt);
     this.updateBombProjectile(dt);
     this.updateSearchlightsAndStealth(dt);
@@ -1402,10 +1805,10 @@ export class GameEngine {
     }
 
     // Trigger quick evasive dodge dash (C / Ctrl / Esquivar) — disabled while mounted
-    const baseDodgeCost = this.isMilitante ? 14 : 24;
-    const baseDodgeDuration = this.isMilitante ? 0.25 : 0.24;
-    const baseDodgeCooldown = this.isMilitante ? 0.36 : 0.54;
-    const baseDodgeSpeed = this.isMilitante ? 465 : 405;
+    const baseDodgeCost = 24;
+    const baseDodgeDuration = 0.24;
+    const baseDodgeCooldown = 0.54;
+    const baseDodgeSpeed = 405;
     if (this.dodgeBuffer > 0 && isMounted) {
       this.dodgeBuffer = 0;
     }
@@ -1439,9 +1842,27 @@ export class GameEngine {
           this.crouching = true;
         }
         this.spawnDust(this.px + PLAYER_W / 2, this.py + this.currentHeight(), 6);
-        this.emitNoise(this.px + PLAYER_W / 2, this.py + this.currentHeight(), this.isMilitante ? 95 : 140, false);
+        this.emitNoise(this.px + PLAYER_W / 2, this.py + this.currentHeight(), 140, false);
         chiptune.playSfx('ledge');
       }
+    }
+
+    // Agacharse sobre la montura (mantener o pulsar S / Flecha Abajo / C / Ctrl / botón móvil Agachar)
+    if (isMounted) {
+      const mountCrouchHeld = this.held.down || this.held.crouchAlt;
+      if (mountCrouchHeld) {
+        this.horseDuckHoldTime += dt;
+      } else {
+        this.horseDuckHoldTime = 0;
+      }
+      if (this.horseDuckTimer > 0) {
+        this.horseDuckTimer = Math.max(0, this.horseDuckTimer - dt);
+      }
+      this.horseCrouching = mountCrouchHeld || this.horseDuckTimer > 0;
+    } else {
+      this.horseCrouching = false;
+      this.horseDuckTimer = 0;
+      this.horseDuckHoldTime = 0;
     }
 
     const wasCrouching = this.crouching;
@@ -1476,18 +1897,18 @@ export class GameEngine {
       if (moveDir !== 0 && this.meleeAnimTimer <= 0) {
         this.facing = moveDir as 1 | -1;
       }
-      const agilityScale = this.isMilitante ? 1.07 : 1;
-      const runCap = (this.staminaExhausted ? RUN_SPEED * 0.58 : RUN_SPEED) * this.speedBoostScale * agilityScale;
-      const walkCap = WALK_SPEED * Math.min(1.06, this.speedBoostScale) * agilityScale;
-      const wantGallop = isMounted && (this.paceMode === 'run' || this.shiftHeld) && !this.staminaExhausted;
-      const horseTrotSpeed = (this.staminaExhausted ? 215 : 305) * Math.min(1.08, this.speedBoostScale);
+      const runCap = (this.staminaExhausted ? RUN_SPEED * 0.58 : RUN_SPEED) * this.speedBoostScale;
+      const walkCap = WALK_SPEED * Math.min(1.06, this.speedBoostScale);
+      const stumbling = Boolean(isMounted && this.horse && this.horse.stumbleTimer > 0);
+      const wantGallop =
+        isMounted && !stumbling && (this.paceMode === 'run' || this.shiftHeld) && !this.horseExhausted;
+      const horseTrotSpeed = (this.horseExhausted ? 215 : 305) * Math.min(1.08, this.speedBoostScale);
       const horseGallopSpeed = 468 * Math.min(1.1, this.speedBoostScale);
+      const mountedCap = stumbling ? 185 : wantGallop ? horseGallopSpeed : horseTrotSpeed;
       const maxSpeed = isMounted
-        ? wantGallop
-          ? horseGallopSpeed
-          : horseTrotSpeed
+        ? mountedCap
         : this.crouching
-          ? CROUCH_SPEED * agilityScale
+          ? CROUCH_SPEED
           : this.paceMode === 'walk'
             ? walkCap
             : runCap;
@@ -1523,9 +1944,7 @@ export class GameEngine {
           ? this.currentSurface === 'ice'
             ? 7.2
             : 18
-          : this.act.id === 3
-            ? 8.5
-            : 11;
+          : 11;
       if (this.meleeAnimTimer <= 0.1) {
         this.vx += (targetVx - this.vx) * Math.min(1, dt * accel);
         if (Math.abs(this.vx) < 3 && moveDir === 0) this.vx = 0;
@@ -1545,6 +1964,8 @@ export class GameEngine {
       }
       this.dodgeTimer = 0;
       if (isMounted) {
+        this.horseDuckTimer = 0;
+        this.horseCrouching = false;
         const atGallop = Math.abs(this.vx) > 335;
         this.vy = atGallop ? JUMP_VELOCITY * 1.16 : JUMP_VELOCITY * 1.07;
         if (atGallop && moveDir !== 0) {
@@ -1568,13 +1989,6 @@ export class GameEngine {
 
     this.vy = Math.min(920, this.vy + GRAVITY * dt);
 
-    // Austral wind push while airborne in Act III
-    if (this.act.id === 3 && !this.grounded && this.dodgeTimer <= 0) {
-      const { galeFactor, gustWave } = this.getAct3WindMetrics();
-      const windAccel = -(22 + 34 * gustWave) * galeFactor;
-      this.vx = Math.max(-310, this.vx + windAccel * dt);
-    }
-
     const prevX = this.px;
     this.px += this.vx * dt;
     const minWorldX = 18;
@@ -1585,6 +1999,20 @@ export class GameEngine {
     } else if (this.px >= maxWorldX) {
       this.px = maxWorldX;
       if (this.vx > 0) this.vx = 0;
+    }
+    if (this.act.id === 5 && !this.act5BriefingDone && this.px + PLAYER_W > 2095) {
+      this.px = 2095 - PLAYER_W;
+      if (this.vx > 0) this.vx = 0;
+      if (this.act5PatioWarnCooldown <= 0) {
+        this.act5PatioWarnCooldown = 2.0;
+        this.addCallout(
+          2040,
+          this.py - 20,
+          'Reúnete primero con Paulina en el zaguán',
+          '#e09f3e',
+          2.0
+        );
+      }
     }
     this.resolveHorizontalCollisions(prevX);
 
@@ -1776,18 +2204,113 @@ export class GameEngine {
     if (this.throwCooldown > 0 || this.moveState === 'hang' || this.moveState === 'climb') {
       return;
     }
+
+    const act6VarelaNowX = this.getAct6VarelaCurrentX();
+    if (
+      this.act.id === 6 &&
+      this.act6Phase === 'approach' &&
+      (Math.abs(this.px + PLAYER_W / 2 - act6VarelaNowX) <= 275 ||
+        (targetX !== undefined && Math.abs(targetX - act6VarelaNowX) <= 220))
+    ) {
+      this.throwBuffer = 0;
+      this.tryThrowAct6Bomb();
+      return;
+    }
+
+    // Acto III y Acto Extra II: disparos contados con revólver antes de volver a las piedras
+    if ((this.act.id === 3 || this.act.id === 6) && this.bulletsLeft > 0) {
+      this.throwBuffer = 0;
+      this.throwCooldown = 0.38;
+      this.playerShotAnimTimer = 0.24;
+      this.bulletsLeft -= 1;
+
+      if (this.act.id === 6 && this.act6Phase === 'after_blast') {
+        if (targetX === undefined || Math.hypot(targetX - act6VarelaNowX, (targetY ?? 572) - 572) < 115) {
+          targetX = act6VarelaNowX;
+          targetY = 572;
+        }
+        this.facing = targetX >= this.px + PLAYER_W / 2 ? 1 : -1;
+      } else if (targetX !== undefined) {
+        this.facing = targetX >= this.px + PLAYER_W / 2 ? 1 : -1;
+      } else {
+        const pCenterX = this.px + PLAYER_W / 2;
+        const pFootY = this.py + this.currentHeight();
+        let bestGuard: RuntimeGuard | null = null;
+        let bestDist = this.isPhoneMode ? 520 : 460;
+        for (const g of this.guards) {
+          if (g.defeated) continue;
+          const dx = (g.x - pCenterX) * this.facing;
+          const dy = Math.abs(g.y - pFootY);
+          if (dx > 10 && dx < bestDist && dy < 210) {
+            bestDist = dx;
+            bestGuard = g;
+          }
+        }
+        if (bestGuard) {
+          targetX = bestGuard.x;
+          targetY = bestGuard.y - 34;
+        }
+      }
+
+      const originX = this.px + PLAYER_W / 2 + this.facing * 14;
+      const originY = this.py + (this.crouching ? 16 : 22);
+      const tx = targetX ?? originX + this.facing * 320;
+      const ty = targetY ?? originY;
+      const dx = tx - originX;
+      const dy = ty - originY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const bulletSpeed = 880;
+      this.bullets.push({
+        x: originX,
+        y: originY,
+        vx: (dx / dist) * bulletSpeed,
+        vy: (dy / dist) * bulletSpeed,
+        active: true,
+        fromPlayer: true,
+      });
+
+      this.spawnImpactSparks(originX, originY, this.facing, 6, 'parry');
+      this.spawnDust(originX, originY, 3);
+      chiptune.playSfx('gunshot');
+      if (this.bulletsLeft === 0) {
+        setTimeout(() => chiptune.playSfx('empty_click', 0.9), 190);
+      }
+      this.triggerShake(3.2, 0.14);
+      this.emitNoise(originX, originY, 540, true);
+      this.addCallout(
+        originX,
+        originY - 18,
+        this.bulletsLeft === 0
+          ? this.act.id === 6
+            ? '¡Última bala del Colt!'
+            : '¡Sin balas! Solo quedan piedras'
+          : `-1 bala (${this.bulletsLeft} rest.)`,
+        this.bulletsLeft === 0 ? '#e09f3e' : '#f2ca68',
+        this.bulletsLeft === 0 ? 2.2 : 0.95
+      );
+      this.emitHud();
+      return;
+    }
+
     if (this.stones <= 0) {
       this.throwBuffer = 0;
+      if (this.act.id === 3 && this.act3RevolverPickedUp && this.bulletsLeft === 0) {
+        chiptune.playSfx('empty_click', 0.85);
+      }
       this.addCallout(
         this.px + PLAYER_W / 2,
         this.py - 10,
-        this.isFlyerAct ? 'Sin volantes (recoge fajos del suelo)' : 'Sin adoquines (recoge del suelo)',
+        this.act.id === 5
+          ? 'Sin objetos (recoge del patio o la calle)'
+          : this.act.id === 3 || this.act.id === 4
+            ? 'Sin piedras (recoge del suelo)'
+            : 'Sin adoquines (recoge del suelo)',
         '#e09f3e'
       );
       return;
     }
     this.throwBuffer = 0;
-    this.throwCooldown = this.isFlyerAct ? 0.3 : 0.34;
+    this.throwCooldown = 0.34;
     this.throwAnimTimer = 0.26;
     this.stones -= 1;
 
@@ -1831,16 +2354,10 @@ export class GameEngine {
     this.addCallout(
       originX,
       originY - 14,
-      fatigued
-        ? this.isFlyerAct
-          ? '-1 volante (fatigado)'
-          : '-1 (tiro corto)'
-        : this.isFlyerAct
-          ? '-1 volante'
-          : '-1',
+      fatigued ? '-1 (tiro corto)' : '-1',
       fatigued ? '#e09f3e' : '#d5c8b6'
     );
-    chiptune.playSfx(this.isFlyerAct ? 'stealth_hide' : 'stone_throw');
+    chiptune.playSfx('stone_throw');
     this.emitHud();
   }
 
@@ -1849,7 +2366,7 @@ export class GameEngine {
       this.launchPlayerStone();
     }
 
-    // Start melee lunge (Act I–III) or short defensive shove (Acto Extra) — disabled while mounted
+    // Start melee lunge — disabled while mounted
     if (this.meleeBuffer > 0 && this.horse?.mounted) {
       this.meleeBuffer = 0;
       if (this.mountedCombatWarnCooldown <= 0) {
@@ -1865,8 +2382,8 @@ export class GameEngine {
     }
     if (this.meleeBuffer > 0 && this.meleeCooldown <= 0 && this.moveState !== 'hang' && this.moveState !== 'climb') {
       this.meleeBuffer = 0;
-      this.meleeCooldown = this.isFlyerAct ? 0.38 : 0.48;
-      this.meleeAnimTimer = this.isFlyerAct ? 0.26 : 0.32;
+      this.meleeCooldown = 0.48;
+      this.meleeAnimTimer = 0.32;
       this.meleeHitIssued = false;
       this.dodgeTimer = 0;
       if (this.crouching) {
@@ -1874,14 +2391,14 @@ export class GameEngine {
         this.crouching = false;
       }
       const hadEnergy = !this.staminaExhausted && this.stamina >= 10;
-      this.consumeStamina(this.isFlyerAct ? 10 : 14);
-      this.vx = this.facing * (hadEnergy ? (this.isFlyerAct ? 185 : 235) : 95);
+      this.consumeStamina(14);
+      this.vx = this.facing * (hadEnergy ? 235 : 95);
       this.spawnDust(this.px + PLAYER_W / 2, this.py + this.currentHeight(), 5);
       chiptune.playSfx('melee');
     }
 
-    // Active hit window during strike/shove extension
-    const activeMax = this.isFlyerAct ? 0.21 : 0.24;
+    // Active hit window during strike extension
+    const activeMax = 0.24;
     if (
       this.meleeAnimTimer > 0.06 &&
       this.meleeAnimTimer <= activeMax &&
@@ -1891,24 +2408,18 @@ export class GameEngine {
       const cy = this.py + this.currentHeight() / 2;
       let landed = false;
       let countered = false;
-      const maxReach = this.isFlyerAct ? 58 : 68;
+      const maxReach = 68;
 
       for (const g of this.guards) {
         if (g.defeated) continue;
         const dx = g.x - cx;
         const dy = Math.abs(g.y - 30 - cy);
         if (dx * this.facing > -12 && Math.abs(dx) < maxReach && dy < 52) {
-          if (this.isFlyerAct) {
-            // Short defensive shove: pushes back & stuns briefly without lethal HP damage
-            this.hitGuard(g, 0, this.facing, true, 2.5, false, true);
-            landed = true;
-          } else {
-            const isParryCounter = g.attackWindup > 0 || g.aimTimer > 0;
-            const dmg = isParryCounter ? 2 : 1;
-            this.hitGuard(g, dmg, this.facing, true, isParryCounter ? 2.6 : 1.7, false, isParryCounter);
-            landed = true;
-            if (isParryCounter) countered = true;
-          }
+          const isParryCounter = g.attackWindup > 0 || g.aimTimer > 0;
+          const dmg = isParryCounter ? 2 : 1;
+          this.hitGuard(g, dmg, this.facing, true, isParryCounter ? 2.6 : 1.7, false, isParryCounter);
+          landed = true;
+          if (isParryCounter) countered = true;
         }
       }
 
@@ -1953,11 +2464,11 @@ export class GameEngine {
 
   private consumeHorseStamina(baseCost: number): void {
     const cost = baseCost * this.getHorseStaminaDrainScale();
-    this.stamina = Math.max(0, this.stamina - cost);
-    if (this.stamina <= 0.1) {
-      this.stamina = 0;
-      if (!this.staminaExhausted) {
-        this.staminaExhausted = true;
+    this.horseStamina = Math.max(0, this.horseStamina - cost);
+    if (this.horseStamina <= 0.1) {
+      this.horseStamina = 0;
+      if (!this.horseExhausted) {
+        this.horseExhausted = true;
         this.paceMode = 'walk';
         if (this.staminaWarnCooldown <= 0) {
           this.staminaWarnCooldown = 1.6;
@@ -1981,21 +2492,43 @@ export class GameEngine {
         this.grounded &&
         (this.paceMode === 'run' || this.shiftHeld) &&
         spd > 335 &&
-        !this.staminaExhausted;
+        !this.horseExhausted;
       if (galloping) {
         this.consumeHorseStamina(22 * dt);
       } else if (this.grounded) {
         // Al trote recupera muy lento; frenando recupera rápido (o en una aguada)
         const regen = spd < 20 ? 28 : 4.2;
+        this.horseStamina = Math.min(
+          this.horseMaxStamina,
+          this.horseStamina + regen * this.difficulty.staminaRegenScale * dt
+        );
+        if (this.horseExhausted && this.horseStamina >= 28) {
+          this.horseExhausted = false;
+        }
+      }
+      // Mientras cabalga, Soto descansa sus piernas y su estamina a pie se recupera lentamente
+      if (this.stamina < this.maxStamina || this.staminaExhausted) {
         this.stamina = Math.min(
           this.maxStamina,
-          this.stamina + regen * this.difficulty.staminaRegenScale * dt
+          this.stamina + 12 * this.difficulty.staminaRegenScale * dt
         );
-        if (this.staminaExhausted && this.stamina >= 28) {
+        if (this.staminaExhausted && this.stamina >= 25) {
           this.staminaExhausted = false;
         }
       }
       return;
+    }
+
+    // Si el caballo quedó desmontado en la estepa, descansa y recupera de a poco su propia estamina
+    if ((this.act.id === 2 || this.act.id === 4) && this.horse) {
+      const restRegen = this.horse.calling ? 3.5 : 10.5;
+      this.horseStamina = Math.min(
+        this.horseMaxStamina,
+        this.horseStamina + restRegen * this.difficulty.staminaRegenScale * dt
+      );
+      if (this.horseExhausted && this.horseStamina >= 28) {
+        this.horseExhausted = false;
+      }
     }
 
     const isStayingStill =
@@ -2050,6 +2583,9 @@ export class GameEngine {
       if (h.kind !== 'barbed_wire' && h.kind !== 'dry_gully') continue;
       if (x > h.x - 14 && x < h.x + h.w + 14) return false;
     }
+    for (const g of this.gates) {
+      if (!g.open && x > g.x - 18 && x < g.x + g.w + 18) return false;
+    }
     return true;
   }
 
@@ -2057,6 +2593,11 @@ export class GameEngine {
     if (!this.horse || this.horse.mounted) return;
     this.horse.mounted = true;
     this.horse.calling = false;
+    this.horse.stumbleTimer = 0;
+    this.horse.crouchBlend = 0;
+    this.horseCrouching = false;
+    this.horseDuckTimer = 0;
+    this.horseDuckHoldTime = 0;
     if (this.crouching) {
       this.py -= STAND_H - CROUCH_H;
       this.crouching = false;
@@ -2098,6 +2639,11 @@ export class GameEngine {
     this.horse.mounted = false;
     this.horse.calling = false;
     this.horse.vx = 0;
+    this.horse.stumbleTimer = 0;
+    this.horse.crouchBlend = 0;
+    this.horseCrouching = false;
+    this.horseDuckTimer = 0;
+    this.horseDuckHoldTime = 0;
     this.horse.y = this.grounded ? this.py + STAND_H : 600;
     this.px = Math.max(18, Math.min(this.act.worldWidth - PLAYER_W - 18, safeX - PLAYER_W / 2));
     this.py = this.horse.y - STAND_H;
@@ -2114,14 +2660,22 @@ export class GameEngine {
 
   private updateHorse(dt: number): void {
     const h = this.horse;
-    if (!h || this.act.id !== 2) return;
+    if (!h || (this.act.id !== 2 && this.act.id !== 4)) return;
 
     h.idlePhase += dt * 2.1;
     h.tailPhase += dt * (2.6 + this.windStrength * 4.5 + Math.abs(h.vx) * 0.015);
     if (h.trampleCooldown > 0) h.trampleCooldown = Math.max(0, h.trampleCooldown - dt);
+    if (h.stumbleTimer > 0) h.stumbleTimer = Math.max(0, h.stumbleTimer - dt);
+    const targetCrouch = h.mounted && this.horseCrouching ? 1 : 0;
+    h.crouchBlend += (targetCrouch - h.crouchBlend) * Math.min(1, dt * 13);
     for (const id of Object.keys(h.troughCooldowns)) {
       if (h.troughCooldowns[id] > 0) {
         h.troughCooldowns[id] = Math.max(0, h.troughCooldowns[id] - dt);
+      }
+    }
+    for (const id of Object.keys(h.stumbledBarricadeCooldowns)) {
+      if (h.stumbledBarricadeCooldowns[id] > 0) {
+        h.stumbledBarricadeCooldowns[id] = Math.max(0, h.stumbledBarricadeCooldowns[id] - dt);
       }
     }
 
@@ -2142,6 +2696,52 @@ export class GameEngine {
         h.pitch += (rock - h.pitch) * Math.min(1, dt * 14);
       } else {
         h.pitch += (0 - h.pitch) * Math.min(1, dt * 10);
+      }
+
+      // Vado de arroyo de deshielo y pedregal (Acto IV): al galope salpica, gasta más estamina y puede mancar/tropezar; al trote cruza firme
+      if (this.grounded && !this.ended && this.act.hazards) {
+        const activeFord = this.act.hazards.find(
+          (hz) => hz.kind === 'meltwater_ford' && h.x >= hz.x + 6 && h.x <= hz.x + hz.w - 6
+        );
+        if (activeFord) {
+          const inWater =
+            h.x >= activeFord.x + 145 && h.x <= activeFord.x + activeFord.w - 145;
+          const splashMode: 'water' | 'gravel' = inWater ? 'water' : 'gravel';
+          const wantGallopNow =
+            (this.paceMode === 'run' || this.shiftHeld) && !this.horseExhausted;
+          const gallopingInFord = spd > 358 || (wantGallopNow && spd > 332);
+          if (gallopingInFord) {
+            this.consumeHorseStamina(36 * dt);
+            if (Math.random() < 0.72) {
+              this.spawnWaterSplash(h.x - h.dir * 12, h.y + 2, 2, splashMode);
+            }
+            if (this.act4FordStumbleCooldown <= 0 && h.stumbleTimer <= 0) {
+              const dir = (Math.sign(this.vx) || h.dir) as 1 | -1;
+              h.stumbleTimer = 0.56;
+              this.act4FordStumbleCooldown = 1.65;
+              h.pitch = 0.2;
+              this.vx = dir * Math.min(Math.max(spd * 0.42, 130), 175);
+              this.triggerShake(3.6, 0.14);
+              chiptune.playSfx('step_stone', 0.9);
+              this.spawnWaterSplash(h.x, h.y + 2, 11, splashMode);
+              if (!this.act4FordWarningShown) {
+                this.act4FordWarningShown = true;
+                this.addCallout(
+                  h.x,
+                  h.y - 96,
+                  '¡Vado pedregoso! Bajá al trote [Shift] para no mancar al caballo',
+                  '#e09f3e',
+                  3.2
+                );
+              } else {
+                this.addCallout(h.x, h.y - 84, '¡Traspié en el pedregal!', '#e09f3e', 1.4);
+              }
+              this.emitHud();
+            }
+          } else if (spd > 25 && Math.random() < (inWater ? 0.34 : 0.24)) {
+            this.spawnWaterSplash(h.x - h.dir * 10, h.y + 2, 1, splashMode);
+          }
+        }
       }
 
       // Dinámica 3: Abrir paso al galope tendido en la estepa
@@ -2218,14 +2818,14 @@ export class GameEngine {
     }
 
     // Aguadas / postas de descanso: recuperan toda la estamina del caballo al pasar cerca
-    if (h.mounted && (this.stamina < this.maxStamina - 6 || this.staminaExhausted)) {
+    if (h.mounted && (this.horseStamina < this.horseMaxStamina - 6 || this.horseExhausted)) {
       for (const inter of this.interactables) {
         if (inter.kind !== 'horse_trough' || !this.activeTroughIds.has(inter.id)) continue;
         if ((h.troughCooldowns[inter.id] ?? 0) > 0) continue;
         const tcx = inter.x + inter.w / 2;
         if (Math.abs(h.x - tcx) < 62 && Math.abs(h.y - (inter.y + inter.h)) < 38) {
-          this.stamina = this.maxStamina;
-          this.staminaExhausted = false;
+          this.horseStamina = this.horseMaxStamina;
+          this.horseExhausted = false;
           h.troughCooldowns[inter.id] = 10;
           chiptune.playSfx('checkpoint', 0.65);
           this.spawnSparkles(tcx, inter.y + 8, '#8ecae6');
@@ -2255,15 +2855,13 @@ export class GameEngine {
       this.addCallout(g.x, g.y - 74, '¡Escudo!', '#9fb3c8');
       g.chasing = true;
       g.alerted = true;
-      const shieldWide =
-        (this.act.id === 2 && this.manhuntActive) ||
-        (this.act.id === 3 && this.prisonAlertActive);
+      const shieldWide = this.act.id === 2 && this.manhuntActive;
       const [sMin, sMax] = this.getGuardBounds(g, shieldWide);
       this.moveGuardStep(g, g.x + knockDir * 5, sMin, sMax, 5);
       return;
     }
 
-    const effectiveDmg = fromAlly ? (g.hp > 1 ? 1 : 0) : dmg;
+    const effectiveDmg = fromAlly ? Math.min(dmg, Math.max(0, g.hp - 1)) : dmg;
     g.hp -= effectiveDmg;
     g.hurtFlash = 1;
     g.stunTimer = Math.max(g.stunTimer, customStun ?? (fromAlly ? 1.5 : heavy ? 1.8 : 2.3));
@@ -2275,11 +2873,15 @@ export class GameEngine {
     } else if (dmg > 0) {
       g.chasing = true;
     }
-    const widePursuit =
-      (this.act.id === 2 && this.manhuntActive) ||
-      (this.act.id === 3 && this.prisonAlertActive);
+    const widePursuit = this.act.id === 2 && this.manhuntActive;
     const [bMin, bMax] = this.getGuardBounds(g, widePursuit);
-    const knockAmt = heavy ? 28 : 16;
+    const knockAmt = heavy
+      ? this.act.id === 5 && fromAlly
+        ? 20
+        : 28
+      : this.act.id === 5 && fromAlly
+        ? 10
+        : 16;
     this.moveGuardStep(g, g.x + knockDir * knockAmt, bMin, bMax, knockAmt);
     chiptune.playSfx(dmg === 0 && !fromAlly ? 'land_wood' : 'stone_hit');
 
@@ -2301,6 +2903,37 @@ export class GameEngine {
       g.defeated = true;
       this.defeatedGuards += 1;
       this.spawnDust(g.x, g.y, 8);
+      if (g.offDuty) {
+        g.fleeing = true;
+        g.dir = 1;
+        g.stunTimer = 0;
+        g.alerted = false;
+        g.chasing = false;
+        this.addCallout(
+          g.x,
+          g.y - 74,
+          this.defeatedGuards % 2 === 0 ? '¡Fuera de esta calle!' : '¡Con asesinos no!',
+          '#e09f3e',
+          1.9
+        );
+        this.emitHud();
+        return;
+      }
+      if (this.act.id === 3 && g.isMgGunner && !this.act3MgCleared) {
+        this.act3MgCleared = true;
+        this.trainBurst.state = 'cooldown';
+        this.trainBurst.shotsRemaining = 0;
+        this.spawnDust(4500, 560, 10);
+        this.spawnImpactSparks(4492, 552, -1, 10, 'metal');
+        this.addCallout(
+          4510,
+          496,
+          '¡Ametralladora silenciada! Da la señal de repliegue [E]',
+          '#78b889',
+          2.8
+        );
+        this.emitHud();
+      }
       if (g.keyGateId && !g.keyStolen) {
         g.keyStolen = true;
         const dropX = this.getSafeGroundX(g.x, g.y);
@@ -2347,16 +2980,14 @@ export class GameEngine {
         ls.collected = true;
         const gained = Math.min(ls.amount, this.maxStones - this.stones);
         this.stones += gained;
-        chiptune.playSfx(this.isFlyerAct ? 'pickup_pamphlet' : 'pickup_stone', 0.75);
+        chiptune.playSfx('pickup_stone', 0.75);
         this.addCallout(
           ls.x,
           ls.y - 26,
-          this.isFlyerAct
-            ? `+${gained} ${gained === 1 ? 'volante' : 'volantes'}`
-            : `+${gained} ${gained === 1 ? 'adoquín' : 'adoquines'}`,
+          `+${gained} ${gained === 1 ? 'piedra' : 'piedras'}`,
           '#d8cbb8'
         );
-        this.spawnSparkles(ls.x, ls.y - 10, this.isFlyerAct ? '#e09f3e' : '#a8967d');
+        this.spawnSparkles(ls.x, ls.y - 10, '#a8967d');
         this.emitHud();
       }
     }
@@ -2380,14 +3011,19 @@ export class GameEngine {
   }
 
   private updatePamphlets(): void {
-    if (this.horse?.mounted) return;
-    const cx = this.px + PLAYER_W / 2;
-    const footY = this.py + this.currentHeight();
+    const mounted = Boolean(this.horse?.mounted && this.horse);
+    const cx = mounted ? this.horse!.x : this.px + PLAYER_W / 2;
+    const footY = mounted ? this.horse!.y : this.py + this.currentHeight();
+    const rangeX = mounted ? 48 : 30;
 
     for (const p of this.act.pamphlets) {
       if (p.isInteractiveClipping) continue;
       if (this.collectedPamphlets.has(p.id)) continue;
-      if (Math.abs(cx - p.x) < 30 && Math.abs(footY - p.y) < 42) {
+      const inHoriz = Math.abs(cx - p.x) < rangeX;
+      const inVert = mounted
+        ? p.y >= footY - 100 && p.y <= footY + 95
+        : p.y >= this.py - 16 && p.y <= footY + 24;
+      if (inHoriz && inVert) {
         this.collectedPamphlets.add(p.id);
         chiptune.playSfx('pickup_pamphlet');
         this.spawnSparkles(p.x, p.y - 18, '#e09f3e');
@@ -2419,38 +3055,12 @@ export class GameEngine {
       for (const g of this.guards) {
         if (g.defeated) continue;
         if (Math.abs(s.x - g.x) < 22 && s.y >= g.y - 68 && s.y <= g.y) {
-          if (!s.fromAlly && this.isFlyerAct) {
-            // Flyers confuse & distract guards without lethal/HP damage
-            g.stunTimer = Math.max(g.stunTimer, 1.65);
-            g.hurtFlash = 0.45;
-            g.attackWindup = 0;
-            g.aimTimer = 0;
-            g.pauseTimer = 0;
-            g.dir = (s.vx >= 0 ? -1 : 1) as 1 | -1;
-            for (let f = 0; f < 10; f++) {
-              this.particles.push({
-                x: g.x,
-                y: g.y - 40,
-                vx: (Math.random() - 0.5) * 165,
-                vy: -65 - Math.random() * 110,
-                life: 0.95 + Math.random() * 0.4,
-                maxLife: 1.35,
-                size: 4 + Math.random() * 2,
-                color: f % 3 === 0 ? '#c82828' : '#f2e6cf',
-                gravity: 130,
-                kind: 'chip',
-              });
-            }
-            chiptune.playSfx('stealth_hide');
-            this.addCallout(g.x, g.y - 74, '¡Distraído con volantes!', '#e09f3e');
-            this.emitNoise(g.x, g.y - 16, 350, true);
-          } else {
-            // Bonus damage if guard was already stunned or struck mid-windup
-            const bonus = !s.fromAlly && (g.stunTimer > 0 || g.attackWindup > 0) ? 2 : 1;
-            this.hitGuard(g, bonus, s.vx >= 0 ? 1 : -1, false, 2.4, s.fromAlly);
-            if (!s.fromAlly) {
-              this.hitstopTimer = 0.035;
-            }
+          // Bonus damage if guard was already stunned or struck mid-windup
+          const bonus = !s.fromAlly && (g.stunTimer > 0 || g.attackWindup > 0) ? 2 : 1;
+          const stunSec = this.act.id === 5 && s.fromAlly ? 0.72 : 2.4;
+          this.hitGuard(g, bonus, s.vx >= 0 ? 1 : -1, false, stunSec, s.fromAlly);
+          if (!s.fromAlly) {
+            this.hitstopTimer = 0.035;
           }
           s.active = false;
           hitSomething = true;
@@ -2472,34 +3082,11 @@ export class GameEngine {
       }
       if (hitSomething) continue;
 
-      const spawnFlyerBurst = (fx: number, fy: number) => {
-        for (let f = 0; f < 10; f++) {
-          this.particles.push({
-            x: fx,
-            y: fy,
-            vx: (Math.random() - 0.5) * 180,
-            vy: -75 - Math.random() * 120,
-            life: 1.0 + Math.random() * 0.4,
-            maxLife: 1.4,
-            size: 4 + Math.random() * 2,
-            color: f % 3 === 0 ? '#c82828' : '#f2e6cf',
-            gravity: 130,
-            kind: 'chip',
-          });
-        }
-      };
-
       for (const g of this.gates) {
         if (!g.open && s.x >= g.x && s.x <= g.x + g.w && s.y >= g.y && s.y <= g.y + g.h) {
-          if (this.isFlyerAct) {
-            spawnFlyerBurst(s.x, s.y);
-            chiptune.playSfx('stealth_hide');
-            if (!s.fromAlly) this.emitNoise(s.x, s.y, 355, true);
-          } else {
-            this.spawnImpactSparks(s.x, s.y, s.vx >= 0 ? -1 : 1, 10, 'metal');
-            chiptune.playSfx('stone_hit', 0.45);
-            if (!s.fromAlly) this.emitNoise(s.x, s.y, 260, true);
-          }
+          this.spawnImpactSparks(s.x, s.y, s.vx >= 0 ? -1 : 1, 10, 'metal');
+          chiptune.playSfx('stone_hit', 0.45);
+          if (!s.fromAlly) this.emitNoise(s.x, s.y, 260, true);
           s.active = false;
           hitSomething = true;
           break;
@@ -2510,22 +3097,16 @@ export class GameEngine {
       for (const p of this.act.platforms) {
         if (p.oneWay || p.kind === 'ground') continue;
         if (s.x >= p.x && s.x <= p.x + p.w && s.y >= p.y && s.y <= p.y + p.h) {
-          if (this.isFlyerAct) {
-            spawnFlyerBurst(s.x, s.y);
-            chiptune.playSfx('stealth_hide');
-            if (!s.fromAlly) this.emitNoise(s.x, s.y, 360, true);
-          } else {
-            const hitNormal: 1 | -1 = s.vx >= 0 ? -1 : 1;
-            this.spawnImpactSparks(
-              s.x,
-              s.y,
-              hitNormal,
-              6,
-              p.kind === 'roof' || p.kind === 'ledge' ? 'metal' : 'stone'
-            );
-            chiptune.playSfx('step_stone', 0.45);
-            if (!s.fromAlly) this.emitNoise(s.x, s.y, 280, true);
-          }
+          const hitNormal: 1 | -1 = s.vx >= 0 ? -1 : 1;
+          this.spawnImpactSparks(
+            s.x,
+            s.y,
+            hitNormal,
+            6,
+            p.kind === 'roof' || p.kind === 'ledge' ? 'metal' : 'stone'
+          );
+          chiptune.playSfx('step_stone', 0.45);
+          if (!s.fromAlly) this.emitNoise(s.x, s.y, 280, true);
           s.active = false;
           hitSomething = true;
           break;
@@ -2534,16 +3115,10 @@ export class GameEngine {
       if (hitSomething) continue;
 
       if (s.y >= 600) {
-        if (this.isFlyerAct) {
-          spawnFlyerBurst(s.x, 594);
-          chiptune.playSfx('stealth_hide');
-          if (!s.fromAlly) this.emitNoise(s.x, 595, 365, true);
-        } else {
-          this.spawnDust(s.x, 600, 4);
-          this.spawnImpactSparks(s.x, 598, s.vx >= 0 ? -1 : 1, 5, 'stone');
-          chiptune.playSfx(this.act.id === 3 ? 'step_snow' : 'step_stone', 0.55);
-          if (!s.fromAlly) this.emitNoise(s.x, 595, 290, true);
-        }
+        this.spawnDust(s.x, 600, 4);
+        this.spawnImpactSparks(s.x, 598, s.vx >= 0 ? -1 : 1, 5, 'stone');
+        chiptune.playSfx('step_stone', 0.55);
+        if (!s.fromAlly) this.emitNoise(s.x, 595, 290, true);
         s.active = false;
       }
     }
@@ -2559,13 +3134,11 @@ export class GameEngine {
       if (g.defeated || g.stunTimer > 0 || g.chasing) continue;
       if (!this.isSameGateSection(g.x, x)) continue;
       if (Math.abs(g.x - x) <= effectiveRadius && Math.abs(g.y - y) < 170) {
-        const wide =
-          (this.act.id === 2 && this.manhuntActive) ||
-          (this.act.id === 3 && this.prisonAlertActive);
+        const wide = this.act.id === 2 && this.manhuntActive;
         const [bMin, bMax] = this.getGuardBounds(g, wide);
         g.dir = x >= g.x ? 1 : -1;
         g.investigateX = Math.max(bMin, Math.min(bMax, x));
-        g.investigateTimer = isDistractionStone ? (this.isFlyerAct ? 5.5 : 4.2) : 2.6;
+        g.investigateTimer = isDistractionStone ? 4.2 : 2.6;
         g.pauseTimer = 0;
         g.alerted = true;
         if (!isDistractionStone) {
@@ -2614,6 +3187,87 @@ export class GameEngine {
       }
       if (!b.active) continue;
 
+      if (b.fromPlayer) {
+        const varelaX = this.getAct6VarelaCurrentX();
+        if (
+          this.act.id === 6 &&
+          this.act6Phase === 'after_blast' &&
+          Math.abs(b.x - varelaX) <= 38 &&
+          b.y >= 530 &&
+          b.y <= 604
+        ) {
+          this.act6VarelaHp = Math.max(0, this.act6VarelaHp - 1);
+          this.act6VarelaHurtFlash = 1;
+          this.hitstopTimer = 0.045;
+          this.spawnImpactSparks(b.x, b.y, b.vx >= 0 ? -1 : 1, 9, 'parry');
+          b.active = false;
+          if (this.act6VarelaHp <= 0) {
+            this.act6Phase = 'arrest';
+            this.act6ArrestTimer = 1.25;
+            this.bullets = [];
+            const corner = this.guards.find((g) => g.id === 'g6_corner');
+            if (corner) {
+              corner.x = Math.min(corner.x, Math.min(3340, this.act6TreeTargetX + 115));
+              corner.dir = -1;
+            }
+            this.addCallout(varelaX, 514, 'El agente llega a Fitz Roy', '#e09f3e', 2.0);
+          } else {
+            this.addCallout(varelaX, 528, '¡Impacto!', '#f2ca68', 0.9);
+          }
+          this.emitHud();
+          continue;
+        }
+        let hitGuard = false;
+        for (const g of this.guards) {
+          if (g.defeated) continue;
+          if (Math.abs(b.x - g.x) <= 24 && b.y >= g.y - 68 && b.y <= g.y) {
+            this.hitGuard(g, Math.max(g.hp, 1), b.vx >= 0 ? 1 : -1, true, 0, false, true);
+            this.hitstopTimer = 0.045;
+            this.spawnImpactSparks(b.x, b.y, b.vx >= 0 ? -1 : 1, 9, 'parry');
+            this.addCallout(g.x, g.y - 76, '¡Tiro certero!', '#f2ca68');
+            b.active = false;
+            hitGuard = true;
+            break;
+          }
+        }
+        if (hitGuard) continue;
+        continue;
+      }
+
+      if (b.fromTrain) {
+        const pCenterX = this.px + PLAYER_W / 2;
+        if (this.crouching || this.stealthState === 'hidden' || this.dodgeTimer > 0) {
+          if (Math.abs(b.x - pCenterX) < 18 && !b.dodgedByCrouch) {
+            b.dodgedByCrouch = true;
+            this.spawnImpactSparks(b.x, b.y, b.vx >= 0 ? -1 : 1, 5, 'stone');
+          }
+          continue;
+        }
+        if (b.x >= pLeft && b.x <= pRight && b.y >= pTop && b.y <= pBot) {
+          this.damagePlayer(1, b.x - b.vx * 0.05);
+          b.active = false;
+        }
+        continue;
+      }
+
+      if (b.highShot) {
+        if (this.horse?.mounted) {
+          const hitX = b.x >= pLeft - 6 && b.x <= pRight + 6;
+          if (hitX) {
+            if (this.horseCrouching) {
+              if (!b.dodgedByCrouch) {
+                b.dodgedByCrouch = true;
+                this.spawnSparkles(this.px + PLAYER_W / 2, b.y, '#e09f3e');
+              }
+            } else if (this.stealthState !== 'hidden' && b.y >= this.py - 48 && b.y <= this.py + 24) {
+              this.damagePlayer(1, b.x - b.vx * 0.05);
+              b.active = false;
+            }
+          }
+          continue;
+        }
+      }
+
       if (
         this.stealthState !== 'hidden' &&
         b.x >= pLeft &&
@@ -2624,6 +3278,591 @@ export class GameEngine {
         this.damagePlayer(1, b.x - b.vx * 0.05);
         b.active = false;
       }
+    }
+  }
+
+  private updateTrainBursts(dt: number): void {
+    if (this.act.id !== 3 || this.ended) return;
+    const tb = this.trainBurst;
+    const mgGunner = this.guards.find((g) => g.isMgGunner);
+    if (mgGunner?.defeated || this.act3MgCleared) {
+      if (!this.act3MgCleared) {
+        this.act3MgCleared = true;
+        this.emitHud();
+      }
+      tb.state = 'cooldown';
+      tb.shotsRemaining = 0;
+      return;
+    }
+    if (mgGunner && mgGunner.stunTimer > 0) {
+      tb.state = 'cooldown';
+      tb.shotsRemaining = 0;
+      tb.timer = Math.max(tb.timer, 0.9);
+      return;
+    }
+
+    const pCenterX = this.px + PLAYER_W / 2;
+    // La Maxim/Vickers emplazada en el extremo derecho del tren (x=4470, y=552) barre hacia el oeste
+    const inTrainZone = pCenterX >= 2650 && pCenterX <= 4466;
+    tb.dir = -1;
+    tb.gunX = 4470;
+    tb.gunY = 552;
+
+    if (!inTrainZone) {
+      tb.state = 'cooldown';
+      tb.timer = Math.min(tb.timer, 1.15);
+      tb.shotsRemaining = 0;
+      return;
+    }
+
+    if (tb.state === 'cooldown') {
+      tb.timer -= dt;
+      if (tb.timer <= 0) {
+        tb.state = 'telegraph';
+        tb.timer = this.difficulty.id === 'easy' ? 1.55 : this.difficulty.id === 'moderate' ? 1.35 : 1.15;
+        chiptune.playSfx('aim_cue');
+        this.addCallout(pCenterX, this.py - 28, '¡Ráfaga de ametralladora! Cubrite [S]', '#e09f3e', 1.35);
+      }
+    } else if (tb.state === 'telegraph') {
+      tb.timer -= dt;
+      if (tb.timer <= 0) {
+        tb.state = 'firing';
+        tb.shotsRemaining = this.difficulty.id === 'easy' ? 4 : 5;
+        tb.shotTick = 0;
+      }
+    } else if (tb.state === 'firing') {
+      tb.shotTick -= dt;
+      while (tb.shotTick <= 0 && tb.shotsRemaining > 0) {
+        tb.shotTick += 0.13;
+        tb.shotsRemaining -= 1;
+        const speed = this.difficulty.id === 'easy' ? 680 : this.difficulty.id === 'moderate' ? 760 : 840;
+        this.bullets.push({
+          x: tb.gunX,
+          y: tb.gunY + (Math.random() - 0.5) * 3,
+          vx: tb.dir * speed,
+          vy: 0,
+          active: true,
+          fromTrain: true,
+        });
+        this.spawnImpactSparks(tb.gunX, tb.gunY, tb.dir, 4, 'parry');
+        chiptune.playSfx('gunshot', 0.62);
+      }
+      if (tb.shotsRemaining <= 0) {
+        tb.state = 'cooldown';
+        tb.timer = this.difficulty.id === 'easy' ? 4.4 : this.difficulty.id === 'moderate' ? 3.4 : 2.7;
+      }
+    }
+  }
+
+  private updateAct3RetreatRunners(dt: number): void {
+    if (this.act3RetreatRunners.length === 0) return;
+    const { viewW } = this.getRenderTransform();
+    const offScreenRightX = this.camX + viewW + 90;
+    const offScreenLeftX = this.camX - 90;
+    const playerNearZone3 = this.px + PLAYER_W > 5520;
+
+    for (let i = this.act3RetreatRunners.length - 1; i >= 0; i--) {
+      const r = this.act3RetreatRunners[i];
+      if (!r.crouchedInCover) {
+        r.x += r.dir * 305 * dt;
+        r.phase += dt * 13;
+        if (r.x > offScreenRightX && r.x > 5720) {
+          this.act3RetreatRunners.splice(i, 1);
+          continue;
+        }
+        if (playerNearZone3 && r.x >= r.coverX) {
+          r.x = r.coverX;
+          r.crouchedInCover = true;
+        }
+      } else {
+        if (r.x < offScreenLeftX || r.x > offScreenRightX) {
+          this.act3RetreatRunners.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  private updateAct5Defense(dt: number): void {
+    if (this.act.id !== 5) return;
+
+    if (this.act5PendingDilemma && this.act.dilemmas && this.callbacks.onTriggerDilemma) {
+      this.act5PendingDilemma = false;
+      const dil = this.act.dilemmas.find((d) => d.id === 'dil5_lacatalana');
+      if (dil && !this.triggeredDilemmaIds.has(dil.id)) {
+        this.triggeredDilemmaIds.add(dil.id);
+        this.clearHeldInputs();
+        this.callbacks.onTriggerDilemma(dil);
+        return;
+      }
+    }
+
+    if (!this.act5BriefingDone) return;
+
+    if (this.act5Wave >= 1 && this.act5Wave <= 3) {
+      if (this.act5WaveDelayTimer > 0) {
+        this.act5WaveDelayTimer = Math.max(0, this.act5WaveDelayTimer - dt);
+        if (this.act5WaveDelayTimer <= 0) {
+          this.spawnAct5Wave(this.act5Wave);
+        }
+      } else if (this.getAct5WaveRemaining() === 0) {
+        if (this.act5Wave < 3) {
+          const clearedWave = this.act5Wave;
+          this.act5Wave += 1;
+          this.act5WaveDelayTimer = 1.65;
+          if (this.stones < 6) {
+            this.usedStonePiles.delete('sp5_2');
+          }
+          if (this.stones < 4) {
+            this.usedStonePiles.delete('sp5_3');
+          }
+          chiptune.playSfx('rally');
+          this.addCallout(
+            Math.max(1700, Math.min(2380, this.px + PLAYER_W / 2)),
+            514,
+            `¡Tanda ${clearedWave}/3 rechazada! Se acerca la tanda ${this.act5Wave}/3`,
+            '#78b889',
+            2.4
+          );
+          this.emitHud();
+        } else {
+          this.act5Wave = 4;
+          this.act5CommissionProgress = 0;
+          this.act5CommissionHoldTimer = 0;
+          chiptune.playSfx('alert');
+          this.addCallout(
+            2160,
+            508,
+            '¡Rechazaron las 3 tandas! Llega la comisión policial desde el puerto',
+            '#e09f3e',
+            2.8
+          );
+          this.emitHud();
+        }
+      }
+    } else if (this.act5Wave === 4) {
+      if (this.act5CommissionProgress < 1) {
+        this.act5CommissionProgress = Math.min(1, this.act5CommissionProgress + dt * 0.48);
+      } else {
+        this.act5CommissionHoldTimer += dt;
+        const pCenter = this.px + PLAYER_W / 2;
+        if (this.act5CommissionHoldTimer >= 0.9 && !this.ended && pCenter <= 2380) {
+          const exitCom = this.interactables.find((i) => i.id === 'exit5_comision');
+          if (exitCom) {
+            this.completeExitInteraction(exitCom);
+          }
+        }
+      }
+    }
+  }
+
+  private getAct6TreePositions(): readonly number[] {
+    return [2500, 2775, 2990, 3175];
+  }
+
+  private getAct6VarelaCurrentX(): number {
+    if (this.act6Phase === 'approach') {
+      return this.act6VarelaX;
+    }
+    const clampedOnTree = this.act6TreeTargetX - 11;
+    if (this.act6Phase === 'after_blast' && this.act6VarelaStaggerTimer > 0) {
+      const t = 1 - Math.max(0, Math.min(1, this.act6VarelaStaggerTimer / 0.42));
+      return this.act6VarelaStaggerStartX + (clampedOnTree - this.act6VarelaStaggerStartX) * t;
+    }
+    return clampedOnTree;
+  }
+
+  private isAct6GirlInDangerZone(): boolean {
+    return Math.abs(this.act6GirlX - this.act6VarelaX) < 165;
+  }
+
+  private tryThrowAct6Bomb(): void {
+    if (this.act.id !== 6 || this.act6Phase !== 'approach') return;
+    if (this.bombProjectile && this.bombProjectile.active) return;
+
+    const targetX = this.act6VarelaX;
+    if (this.isAct6GirlInDangerZone()) {
+      if (this.act6GirlWarnCooldown <= 0) {
+        this.act6GirlWarnCooldown = 0.45;
+        chiptune.playSfx('locked');
+      }
+      this.addCallout(targetX, 514, '¡Esperá! Hay una niña en la vereda', '#e64646', 1.8);
+      this.emitHud();
+      return;
+    }
+
+    const cx = this.px + PLAYER_W / 2;
+    this.facing = targetX >= cx ? 1 : -1;
+    const ox = cx + this.facing * 12;
+    const oy = this.py + 18;
+    const flightTime = 0.42;
+    const g = GRAVITY * 0.72;
+    const leadX = Math.min(3210, targetX + (this.act6VarelaWalking ? 18 : 0));
+    const vx = (leadX - ox) / flightTime;
+    const vy = (568 - oy - 0.5 * g * flightTime * flightTime) / flightTime;
+    this.bombProjectile = {
+      x: ox,
+      y: oy,
+      vx,
+      vy,
+      active: true,
+    };
+    this.throwAnimTimer = 0.26;
+    this.throwCooldown = 0.4;
+    chiptune.playSfx('stone_throw');
+  }
+
+  private detonateAct6Bomb(): void {
+    if (this.act.id !== 6 || this.act6Phase !== 'approach') return;
+    this.act6Phase = 'after_blast';
+    this.act6BlastCenterX = this.act6VarelaX;
+    this.act6VarelaStaggerStartX = this.act6VarelaX;
+    this.act6VarelaStaggerTimer = 0.42;
+    this.act6BlastSmokeTimer = 3.2;
+
+    const trees = this.getAct6TreePositions();
+    let nearestTree = trees[1];
+    let bestTreeDist = Infinity;
+    for (const tx of trees) {
+      const d = Math.abs(tx - this.act6VarelaX);
+      if (d < bestTreeDist) {
+        bestTreeDist = d;
+        nearestTree = tx;
+      }
+    }
+    this.act6TreeTargetX = nearestTree;
+
+    this.act6VarelaHp = this.difficulty.id === 'easy' ? 2 : 3;
+    this.act6VarelaHurtFlash = 1;
+    const baseSprint =
+      this.difficulty.id === 'easy' ? 7.8 : this.difficulty.id === 'moderate' ? 6.5 : 5.4;
+    this.act6SprintMax = baseSprint + this.act6ExtraTime;
+    this.act6SprintTimer = this.act6SprintMax;
+    this.maxBullets = 4;
+    this.bulletsLeft = 4;
+    this.hitstopTimer = 0.08;
+    this.triggerShake(13, 0.52);
+    chiptune.playSfx('explosion');
+
+    // La onda expansiva hiere levemente de forma no letal a Kurt Wilckens
+    if (this.health > 1) {
+      this.health -= 1;
+      this.damageTaken += 1;
+    }
+    this.hurtFlash = 0.75;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.8);
+    this.vx = -155;
+    this.vy = -175;
+    this.grounded = false;
+
+    for (let i = 0; i < 44; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 75 + Math.random() * 260;
+      this.particles.push({
+        x: this.act6BlastCenterX,
+        y: 574,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 85,
+        life: 0.55 + Math.random() * 0.45,
+        maxLife: 1.0,
+        size: 3.5 + Math.random() * 5,
+        color: i % 3 === 0 ? '#f3b749' : i % 3 === 1 ? '#c82828' : '#3a322d',
+        gravity: 340,
+      });
+    }
+
+    const corner = this.guards.find((gd) => gd.id === 'g6_corner');
+    if (corner) {
+      corner.defeated = false;
+      corner.stunTimer = 0;
+      corner.alerted = true;
+      corner.chasing = true;
+      corner.dir = -1;
+      corner.x = Math.min(3370, Math.max(corner.x, this.act6TreeTargetX + 250));
+    }
+
+    this.addCallout(
+      this.act6TreeTargetX,
+      504,
+      '¡Estallido! Remata con el Colt [Q / Clic] junto al árbol antes que llegue el agente',
+      '#f2ca68',
+      2.6
+    );
+    this.emitHud();
+  }
+
+  private updateAct6Scene(dt: number): void {
+    if (this.act.id !== 6 || this.ended) return;
+
+    if (this.act6VarelaHurtFlash > 0) {
+      this.act6VarelaHurtFlash = Math.max(0, this.act6VarelaHurtFlash - dt * 4);
+    }
+
+    const cx = this.px + PLAYER_W / 2;
+    if (this.act6Phase === 'approach') {
+      if (!this.act6VarelaWalking && cx >= 2035) {
+        this.act6VarelaWalking = true;
+      }
+
+      if (this.act6VarelaWalking) {
+        const varelaSpd =
+          this.difficulty.id === 'easy' ? 38 : this.difficulty.id === 'moderate' ? 43 : 47;
+        this.act6VarelaX += varelaSpd * dt;
+        if (this.act6VarelaX >= 3240 && !this.ended) {
+          this.shakeTimer = 0;
+          this.shakePower = 0;
+          this.hitstopTimer = 0;
+          this.ended = true;
+          this.clearHeldInputs();
+          chiptune.playSfx('detected');
+          this.addCallout(3200, 515, '¡Varela alcanzó Av. Santa Fe y escapó!', '#e64646', 2.2);
+          this.callbacks.onGameOver();
+          return;
+        }
+      }
+
+      if (this.act6GirlPauseTimer > 0) {
+        this.act6GirlPauseTimer = Math.max(0, this.act6GirlPauseTimer - dt);
+      } else {
+        this.act6GirlX += this.act6GirlDir * 112 * dt;
+        if (this.act6GirlDir === 1 && this.act6GirlX >= 3165) {
+          this.act6GirlX = 3165;
+          this.act6GirlDir = -1;
+          this.act6GirlPauseTimer = 1.6;
+        } else if (this.act6GirlDir === -1 && this.act6GirlX <= 2485) {
+          this.act6GirlX = 2485;
+          this.act6GirlDir = 1;
+          this.act6GirlPauseTimer = 1.6;
+        }
+      }
+      return;
+    }
+
+    if (this.act6Phase === 'after_blast') {
+      if (this.act6VarelaStaggerTimer > 0) {
+        this.act6VarelaStaggerTimer = Math.max(0, this.act6VarelaStaggerTimer - dt);
+      }
+      if (this.act6BlastSmokeTimer > 0) {
+        this.act6BlastSmokeTimer = Math.max(0, this.act6BlastSmokeTimer - dt);
+        if (Math.random() < dt * 15) {
+          this.particles.push({
+            x: this.act6BlastCenterX + (Math.random() - 0.5) * 32,
+            y: 590 - Math.random() * 14,
+            vx: (Math.random() - 0.5) * 26,
+            vy: -24 - Math.random() * 34,
+            life: 0.75 + Math.random() * 0.55,
+            maxLife: 1.3,
+            size: 5 + Math.random() * 6,
+            color: Math.random() < 0.35 ? '#4c433c' : '#2e2925',
+            gravity: -16,
+          });
+        }
+      }
+
+      if (this.act6GirlX > 2180) {
+        this.act6GirlDir = -1;
+        this.act6GirlX = Math.max(2180, this.act6GirlX - 190 * dt);
+      }
+
+      this.act6SprintTimer = Math.max(0, this.act6SprintTimer - dt);
+      const stopX = Math.min(3360, this.act6TreeTargetX + 48);
+      const corner = this.guards.find((g) => g.id === 'g6_corner');
+      if (corner) {
+        const dist = Math.max(0, corner.x - stopX);
+        const spd = this.act6SprintTimer > 0.05 ? dist / this.act6SprintTimer : 220;
+        const step = Math.min(260, Math.max(68, spd)) * dt;
+        corner.x = Math.max(stopX, corner.x - step);
+        corner.dir = -1;
+        corner.alerted = true;
+        corner.chasing = true;
+        corner.stunTimer = 0;
+        corner.moving = corner.x > stopX;
+        corner.moveSpeed = corner.moving ? spd : 0;
+        corner.walkPhase += (corner.moving ? step : 0) / 13.5;
+      }
+
+      if (this.act6SprintTimer <= 0 && !this.ended) {
+        this.shakeTimer = 0;
+        this.shakePower = 0;
+        this.hitstopTimer = 0;
+        this.ended = true;
+        this.clearHeldInputs();
+        chiptune.playSfx('detected');
+        this.callbacks.onGameOver();
+      }
+      return;
+    }
+
+    if (this.act6Phase === 'arrest') {
+      const stopX = Math.min(3360, this.act6TreeTargetX + 52);
+      const corner = this.guards.find((g) => g.id === 'g6_corner');
+      if (corner) {
+        if (corner.x > stopX) {
+          const step = Math.min(corner.x - stopX, 165 * dt);
+          corner.x -= step;
+          corner.moving = true;
+          corner.moveSpeed = 165;
+          corner.walkPhase += step / 13.5;
+          corner.dir = -1;
+        } else {
+          corner.moving = false;
+          corner.moveSpeed = 0;
+          corner.dir = cx >= corner.x ? 1 : -1;
+        }
+      }
+      this.act6ArrestTimer = Math.max(0, this.act6ArrestTimer - dt);
+      if (this.act6ArrestTimer <= 0 && !this.ended) {
+        const target = this.interactables.find((i) => i.id === 'act6_fitzroy_target');
+        if (target) {
+          this.completeExitInteraction(target);
+        }
+      }
+    }
+  }
+
+  private damageAct5Barricade(dmg: number): void {
+    if (this.act5BarricadeHp <= 0) return;
+    this.act5BarricadeHp = Math.max(0, this.act5BarricadeHp - dmg);
+    this.act5BarricadeFlash = 1;
+    chiptune.playSfx('land_wood', 0.95);
+    this.triggerShake(3.2, 0.14);
+    for (let i = 0; i < 6; i++) {
+      this.particles.push({
+        x: 2098,
+        y: 562 + Math.random() * 18,
+        vx: -25 - Math.random() * 85,
+        vy: -55 - Math.random() * 95,
+        life: 0.42,
+        maxLife: 0.42,
+        size: 3.4,
+        color: i % 2 === 0 ? '#9c7852' : '#6b4d31',
+        gravity: 440,
+        kind: 'chip',
+      });
+    }
+    if (this.act5BarricadeHp === 0) {
+      this.spawnDust(2096, 596, 10);
+      chiptune.playSfx('alert');
+      this.triggerShake(6.5, 0.24);
+      this.addCallout(
+        2070,
+        506,
+        '¡Cedieron las maderas del portón! ¡Rematalos con la escoba [F]!',
+        '#e64646',
+        2.5
+      );
+    }
+    this.emitHud();
+  }
+
+  private spawnAct5Wave(wave: number): void {
+    this.guards = this.guards.filter((g) => !g.offDuty);
+    const speedScale = this.act5DefenseMode === 'barricade' ? 0.96 : 1.04;
+    const hardBonus = this.difficulty.id === 'hard' ? 1 : 0;
+    const waveSpecs: Record<number, Array<{ x: number; speed: number; hp: number }>> = {
+      1: [
+        { x: 2560, speed: 88, hp: 3 + hardBonus },
+        { x: 2710, speed: 92, hp: 3 },
+        { x: 2860, speed: 96, hp: 3 + hardBonus },
+      ],
+      2: [
+        { x: 2540, speed: 92, hp: 3 + hardBonus },
+        { x: 2685, speed: 96, hp: 3 },
+        { x: 2825, speed: 100, hp: 4 },
+        { x: 2965, speed: 104, hp: 3 + hardBonus },
+      ],
+      3: [
+        { x: 2530, speed: 96, hp: 4 + hardBonus },
+        { x: 2665, speed: 100, hp: 3 + hardBonus },
+        { x: 2795, speed: 104, hp: 4 },
+        { x: 2915, speed: 106, hp: 4 + hardBonus },
+        { x: 3020, speed: 108, hp: 3 + hardBonus },
+      ],
+    };
+
+    const list = waveSpecs[wave] ?? waveSpecs[1];
+    list.forEach((spec, idx) => {
+      const hp = spec.hp;
+      this.guards.push({
+        id: `s5_t${wave}_${idx + 1}`,
+        x: spec.x,
+        y: 600,
+        minX: 1550,
+        maxX: this.act.worldWidth,
+        speed: spec.speed * this.difficulty.guardSpeedScale * speedScale,
+        visionRange: 260,
+        dir: -1,
+        kind: 'soldier',
+        hp,
+        maxHp: hp,
+        hasShield: false,
+        isShooter: false,
+        isMgGunner: false,
+        isEscort: false,
+        keyGateId: undefined,
+        keyStolen: false,
+        alerted: true,
+        chasing: true,
+        stunTimer: 0,
+        hurtFlash: 0,
+        attackWindup: 0,
+        attackCooldown: 0.4,
+        aimTimer: 0,
+        aimTargetX: 1600,
+        aimTargetY: 554,
+        shootCooldown: 1,
+        pauseTimer: 0,
+        glancedBack: false,
+        investigateX: null,
+        investigateTimer: 0,
+        whistleCooldown: 0,
+        defeated: false,
+        walkPhase: idx * 1.1,
+        moving: true,
+        moveSpeed: spec.speed,
+        offDuty: true,
+        fleeing: false,
+        fledOffscreen: false,
+      });
+    });
+
+    chiptune.playSfx('alert');
+    this.addCallout(
+      Math.max(1760, Math.min(2340, this.px + PLAYER_W / 2)),
+      505,
+      `¡Tanda ${wave}/3 frente a La Catalana!`,
+      '#e09f3e',
+      2.2
+    );
+    this.emitHud();
+  }
+
+  private handleAct5DoorBreach(g: RuntimeGuard): void {
+    if (g.defeated) return;
+    g.defeated = true;
+    g.fledOffscreen = true;
+    this.act5Breaches += 1;
+    this.triggerShake(7, 0.24);
+    chiptune.playSfx(this.act5Breaches >= 3 ? 'hurt' : 'alert');
+    this.spawnDust(1590, 596, 8);
+
+    if (this.act5Breaches >= 3) {
+      this.addCallout(1600, 498, '¡Forzaron la puerta de La Catalana!', '#e64646', 2.2);
+      this.emitHud();
+      this.shakeTimer = 0;
+      this.shakePower = 0;
+      this.hitstopTimer = 0;
+      this.ended = true;
+      this.clearHeldInputs();
+      this.callbacks.onGameOver();
+    } else {
+      this.addCallout(
+        1600,
+        498,
+        `¡Un soldado cruzó el portón! (${this.act5Breaches}/3)`,
+        '#e64646',
+        2.2
+      );
+      this.emitHud();
     }
   }
 
@@ -2641,6 +3880,7 @@ export class GameEngine {
     // Respetar obstáculos sólidos (fardos de lana, carros, cajones) para no atravesarlos ni atascarse
     for (const p of this.act.platforms) {
       if (p.oneWay || p.kind === 'ground' || p.kind === 'ice') continue;
+      if (this.act.id === 4 && a.id.startsWith('w4_rez') && p.kind === 'barricade') continue;
       if (a.y > p.y + 6 && a.y - 54 < p.y + p.h) {
         const pCenter = p.x + p.w * 0.5;
         if (a.x < pCenter) {
@@ -2797,12 +4037,29 @@ export class GameEngine {
         ? this.cavalry.filter((c) => c.state === 'telegraph' || c.state === 'charge')
         : [];
 
-    for (const a of this.allies) {
+    for (let idx = this.allies.length - 1; idx >= 0; idx--) {
+      const a = this.allies[idx];
       const prevX = a.x;
       a.moving = false;
       a.moveSpeed = 0;
       if (a.throwAnim > 0) a.throwAnim = Math.max(0, a.throwAnim - dt);
       if (a.throwCooldown > 0) a.throwCooldown = Math.max(0, a.throwCooldown - dt);
+      if (a.meleeAnim > 0) a.meleeAnim = Math.max(0, a.meleeAnim - dt);
+      if (a.meleeCooldown > 0) a.meleeCooldown = Math.max(0, a.meleeCooldown - dt);
+      if (a.overwhelmedTimer > 0) a.overwhelmedTimer = Math.max(0, a.overwhelmedTimer - dt);
+
+      if (a.dispersing) {
+        a.dir = -1;
+        const step = 135 * dt;
+        a.x -= step;
+        a.moving = true;
+        a.moveSpeed = 135;
+        a.walkPhase += step / 13.5;
+        if (a.x <= 1980 || a.x < this.camX - 40) {
+          this.allies.splice(idx, 1);
+        }
+        continue;
+      }
 
       a.ducking = activeCavalry.some((c) => {
         const laneMin = Math.min(c.startX, c.endX) - 180;
@@ -2848,6 +4105,100 @@ export class GameEngine {
             a.dir = (-a.dir as 1 | -1);
           }
         }
+      } else if (this.act.id === 5) {
+        // En La Catalana, las 4 compañeras brindan apoyo y contención dentro del patio/portón sin ganar la pelea solas
+        const frontline = this.act5DefenseMode === 'frontline';
+        const homeSlots = frontline ? [1845, 1925, 2005, 2085] : [1730, 1825, 1920, 2015];
+        const homeX = homeSlots[idx] ?? 1860;
+        const diffHome = homeX - a.x;
+        if (Math.abs(diffHome) > 8) {
+          const stepDir = (diffHome > 0 ? 1 : -1) as 1 | -1;
+          const candidateX = this.clampAllyX(a, a.x + stepDir * 112 * dt);
+          a.dir = stepDir;
+          if (Math.abs(candidateX - a.x) > 0.05) {
+            a.x = candidateX;
+          }
+        } else {
+          let targetGuard: RuntimeGuard | null = null;
+          let bestDist = 640;
+          let meleeTarget: RuntimeGuard | null = null;
+          let bestMeleeDist = frontline ? 64 : 54;
+          let pressingCount = 0;
+          for (const g of this.guards) {
+            if (g.defeated || !g.offDuty || g.x < 1560) continue;
+            const dist = Math.abs(g.x - a.x);
+            if (dist < bestDist) {
+              bestDist = dist;
+              targetGuard = g;
+            }
+            if (dist < bestMeleeDist) {
+              bestMeleeDist = dist;
+              meleeTarget = g;
+            }
+            if (g.stunTimer <= 0 && dist <= 78) {
+              pressingCount += 1;
+            }
+          }
+
+          a.dir = targetGuard ? (targetGuard.x >= a.x ? 1 : -1) : 1;
+
+          // Si 2 o más soldados presionan juntos, desbordan brevemente a la compañera en guardia
+          if (pressingCount >= 2 && a.overwhelmedTimer <= 0) {
+            a.overwhelmedTimer = frontline ? 1.25 : 1.65;
+            a.meleeCooldown = Math.max(a.meleeCooldown, a.overwhelmedTimer + 0.3);
+            a.throwCooldown = Math.max(a.throwCooldown, a.overwhelmedTimer + 0.3);
+          }
+
+          if (a.overwhelmedTimer <= 0) {
+            if (meleeTarget && a.meleeCooldown <= 0) {
+              a.dir = meleeTarget.x >= a.x ? 1 : -1;
+              a.meleeAnim = 0.28;
+              a.meleeCooldown = frontline ? 1.8 : 2.15;
+              chiptune.playSfx('melee', 0.72);
+              this.hitGuard(
+                meleeTarget,
+                1,
+                1,
+                frontline,
+                frontline ? 0.9 : 0.55,
+                true,
+                true
+              );
+            } else if (
+              targetGuard &&
+              !targetGuard.defeated &&
+              bestDist >= 54 &&
+              bestDist <= 420 &&
+              a.throwCooldown <= 0
+            ) {
+              const startX = a.x + a.dir * 10;
+              const startY = a.y - 40;
+              const throwVel = this.computeAllyThrowVelocity(
+                startX,
+                startY,
+                targetGuard.x,
+                targetGuard.y - 36,
+                a.y
+              );
+              if (throwVel) {
+                a.throwCooldown = (frontline ? 2.2 : 2.4) + Math.random() * 0.55;
+                a.throwAnim = 0.25;
+                this.thrownStones.push({
+                  x: startX,
+                  y: startY,
+                  vx: throwVel.vx,
+                  vy: throwVel.vy,
+                  rot: 0,
+                  fromAlly: true,
+                  active: true,
+                });
+                chiptune.playSfx('stone_throw');
+              } else {
+                a.throwCooldown = 0.45;
+              }
+            }
+          }
+        }
       } else {
         let targetGuard: RuntimeGuard | null = null;
         let bestDist = 480;
@@ -2862,21 +4213,23 @@ export class GameEngine {
         }
 
         if (targetGuard) {
-          a.dir = targetGuard.x >= a.x ? 1 : -1;
-          // Mantener distancia táctica (~120–160 px): nunca pegarse ni atravesar al policía
-          if (bestDist > 165) {
-            const candidateX = this.clampAllyX(a, a.x + a.dir * 96 * dt);
+          const faceDir = (targetGuard.x >= a.x ? 1 : -1) as 1 | -1;
+          a.dir = faceDir;
+          const minKeepDist = 86;
+          const maxKeepDist = 165;
+          if (bestDist > maxKeepDist) {
+            const candidateX = this.clampAllyX(a, a.x + faceDir * 96 * dt);
             if (Math.abs(candidateX - a.x) > 0.05) {
               a.x = candidateX;
             }
-          } else if (bestDist < 120) {
-            const candidateX = this.clampAllyX(a, a.x - a.dir * 78 * dt);
+          } else if (bestDist < minKeepDist) {
+            const candidateX = this.clampAllyX(a, a.x - faceDir * 82 * dt);
             if (Math.abs(candidateX - a.x) > 0.05) {
               a.x = candidateX;
             }
           }
-          if (!targetGuard.defeated && bestDist >= 32 && bestDist <= 340 && a.throwCooldown <= 0) {
-            const startX = a.x + a.dir * 10;
+          if (!targetGuard.defeated && bestDist >= 32 && bestDist <= 360 && a.throwCooldown <= 0) {
+            const startX = a.x + faceDir * 10;
             const startY = a.y - 40;
             const throwVel = this.computeAllyThrowVelocity(
               startX,
@@ -2886,7 +4239,7 @@ export class GameEngine {
               a.y
             );
             if (throwVel) {
-              a.throwCooldown = (2.35 + Math.random() * 0.9) * this.allyFireRateScale;
+              a.throwCooldown = (2.15 + Math.random() * 0.85) * this.allyFireRateScale;
               a.throwAnim = 0.25;
               this.thrownStones.push({
                 x: startX,
@@ -2899,19 +4252,26 @@ export class GameEngine {
               });
               chiptune.playSfx('stone_throw');
             } else {
-              // Reintentar pronto si el obstáculo impide un tiro limpio
               a.throwCooldown = 0.45;
             }
           }
         } else {
           const playerDist = this.px - a.x;
+          const isAct4Fugitive = this.act.id === 4 && a.id.startsWith('w4_rez');
+          const maxFollowDist = isAct4Fugitive
+            ? this.px < 4300
+              ? 1850
+              : 420
+            : 420;
           if (
             Math.abs(playerDist) > 65 &&
-            Math.abs(playerDist) < 420 &&
+            Math.abs(playerDist) < maxFollowDist &&
             this.isSameGateSection(a.x, this.px + PLAYER_W / 2)
           ) {
             const desiredDir = (playerDist > 0 ? 1 : -1) as 1 | -1;
-            const candidateX = this.clampAllyX(a, a.x + desiredDir * 72 * dt);
+            const followSpeed =
+              isAct4Fugitive && Math.abs(playerDist) > 220 ? 115 : 72;
+            const candidateX = this.clampAllyX(a, a.x + desiredDir * followSpeed * dt);
             a.dir = desiredDir;
             if (Math.abs(candidateX - a.x) > 0.05) {
               a.x = candidateX;
@@ -2920,8 +4280,28 @@ export class GameEngine {
         }
       }
 
-      const moved = Math.abs(a.x - prevX);
+      if (this.act.id === 4 && a.id.startsWith('w4_rez')) {
+        let supportY = 600;
+        for (const p of this.act.platforms) {
+          if (p.kind !== 'barricade') continue;
+          if (a.x >= p.x - 10 && a.x <= p.x + p.w + 10) {
+            supportY = Math.min(supportY, p.y);
+          }
+        }
+        if (Math.abs(a.y - supportY) > 1) {
+          const stepY = 340 * dt;
+          if (a.y < supportY) a.y = Math.min(supportY, a.y + stepY);
+          else a.y = Math.max(supportY, a.y - stepY);
+        } else {
+          a.y = supportY;
+        }
+      }
+
+      const deltaX = a.x - prevX;
+      const moved = Math.abs(deltaX);
       if (moved > 0.05) {
+        // Garantizar que ningún aliado camine hacia atrás mirando al lado contrario (sin moonwalk)
+        a.dir = deltaX >= 0 ? 1 : -1;
         a.moving = true;
         a.moveSpeed = moved / Math.max(dt, 0.0001);
         a.walkPhase += moved / 13.5;
@@ -2944,8 +4324,12 @@ export class GameEngine {
 
   private resolveHorizontalCollisions(_prevX: number): void {
     const h = this.currentHeight();
+    const mounted = Boolean(this.horse?.mounted);
     for (const p of this.act.platforms) {
       if (p.oneWay) continue;
+      if (mounted && p.propStyle === 'tranquera' && (this.horse!.stumbledBarricadeCooldowns[p.id] ?? 0) > 0) {
+        continue;
+      }
       if (
         this.px + PLAYER_W > p.x &&
         this.px < p.x + p.w &&
@@ -2953,6 +4337,21 @@ export class GameEngine {
         this.py < p.y + p.h
       ) {
         const impactVx = this.vx;
+        if (mounted && p.propStyle === 'tranquera') {
+          // Al chocar una tranquera sin saltar, el caballo tropieza ~0.7s perdiendo impulso sin quedar trabado
+          const dir = (Math.sign(impactVx) || this.facing) as 1 | -1;
+          this.horse!.stumbledBarricadeCooldowns[p.id] = 1.05;
+          this.horse!.stumbleTimer = 0.72;
+          this.horse!.pitch = 0.24;
+          this.vx = dir * Math.min(Math.max(Math.abs(impactVx) * 0.36, 125), 165);
+          this.vy = Math.min(this.vy, -130);
+          this.grounded = false;
+          this.spawnDust(p.x + p.w / 2, p.y + p.h, 8);
+          chiptune.playSfx('step_wood', 0.9);
+          this.triggerShake(4.2, 0.16);
+          this.addCallout(p.x + p.w / 2, p.y - 26, '¡Tropiezo! (-impulso)', '#e09f3e');
+          continue;
+        }
         if (this.vx > 0) {
           this.px = p.x - PLAYER_W;
           this.vx = 0;
@@ -2995,9 +4394,42 @@ export class GameEngine {
           this.obstacleBumpCooldown = 0.2;
           const contactX = impactVx > 0 ? g.x : g.x + g.w;
           const normal: 1 | -1 = impactVx > 0 ? -1 : 1;
-          this.spawnImpactSparks(contactX, this.py + h * 0.45, normal, 8, 'metal');
-          chiptune.playSfx('step_metal', 0.5);
+          if (this.act.id === 4 && g.id === 'gate4_reten') {
+            this.spawnDust(contactX, this.py + h * 0.65, 5);
+            chiptune.playSfx('step_wood', 0.7);
+            if (mounted) {
+              this.obstacleBumpCooldown = 0.9;
+              this.addCallout(
+                g.x + g.w / 2,
+                g.y - 12,
+                'Retén fronterizo · Desmontá [E] para cruzar a pie',
+                '#e09f3e',
+                2.2
+              );
+            }
+          } else {
+            this.spawnImpactSparks(contactX, this.py + h * 0.45, normal, 8, 'metal');
+            chiptune.playSfx('step_metal', 0.5);
+          }
         }
+      }
+    }
+
+    if (this.act.id === 3 && !this.act3RetreatSignaled && this.px + PLAYER_W > 5560) {
+      this.px = 5560 - PLAYER_W;
+      this.vx = 0;
+      if (this.obstacleBumpCooldown <= 0) {
+        this.obstacleBumpCooldown = 0.9;
+        chiptune.playSfx('locked', 0.5);
+        this.addCallout(
+          5500,
+          this.py - 20,
+          !this.act3MgCleared
+            ? 'Silencia la ametralladora del tren para abrir paso'
+            : 'Avisa al compañero [E] junto a los coirones',
+          '#e09f3e',
+          1.6
+        );
       }
     }
   }
@@ -3148,6 +4580,9 @@ export class GameEngine {
   }
 
   private getGuardBounds(g: RuntimeGuard, widePursuit: boolean): [number, number] {
+    if (this.act.id === 5 && g.offDuty) {
+      return [1540, this.act.worldWidth + 60];
+    }
     if (g.y < 590) {
       return [g.minX, g.maxX];
     }
@@ -3275,12 +4710,29 @@ export class GameEngine {
     const pCenterX = this.px + PLAYER_W / 2;
     const pFootY = this.py + this.currentHeight();
     const manhunt = this.act.id === 2 && this.manhuntActive;
-    const prisonAlert = this.act.id === 3 && this.prisonAlertActive;
-    const widePursuit = manhunt || prisonAlert;
+    const widePursuit = manhunt;
 
+    const viewW = this.getViewWidth();
     for (const g of this.guards) {
       g.moving = false;
       g.moveSpeed = 0;
+      if (g.fleeing) {
+        if (!g.fledOffscreen) {
+          g.dir = 1;
+          const step = 295 * dt;
+          g.x += step;
+          g.moving = true;
+          g.moveSpeed = 295;
+          g.walkPhase += step / 13.5;
+          if (
+            (g.x > this.camX + viewW + 90 && g.x > this.px + 220) ||
+            g.x >= this.act.worldWidth + 60
+          ) {
+            g.fledOffscreen = true;
+          }
+        }
+        continue;
+      }
       if (g.defeated) continue;
       if (g.hurtFlash > 0) g.hurtFlash = Math.max(0, g.hurtFlash - dt * 4);
       if (g.attackCooldown > 0) g.attackCooldown = Math.max(0, g.attackCooldown - dt);
@@ -3295,13 +4747,104 @@ export class GameEngine {
         continue;
       }
 
+      if (this.act.id === 6 && g.id === 'g6_corner') {
+        if (this.act6Phase === 'after_blast' || this.act6Phase === 'arrest') {
+          continue;
+        }
+        // Vigilante de parada en la esquina derecha de Fitz Roy antes del estallido
+        g.alerted = false;
+        g.chasing = false;
+        g.stunTimer = 0;
+        const step = g.speed * dt;
+        g.x += g.dir * step;
+        if (g.x <= g.minX) {
+          g.x = g.minX;
+          g.dir = 1;
+        } else if (g.x >= g.maxX) {
+          g.x = g.maxX;
+          g.dir = -1;
+        }
+        g.moving = true;
+        g.moveSpeed = g.speed;
+        g.walkPhase += step / 14;
+        continue;
+      }
+
       const prevX = g.x;
       const dxToPlayer = pCenterX - g.x;
       const pAimY = this.py + this.currentHeight() * 0.45;
       const sameElevation = Math.abs(pFootY - g.y) < 62;
+
+      if (this.act.id === 5 && g.offDuty) {
+        g.alerted = true;
+        g.chasing = true;
+        const barricadeUp = this.act5DefenseMode === 'barricade' && this.act5BarricadeHp > 0;
+        const diffMeleeCd =
+          this.difficulty.id === 'easy' ? 0.92 : this.difficulty.id === 'moderate' ? 0.74 : 0.56;
+        const diffBarricadeCd =
+          this.difficulty.id === 'easy' ? 1.15 : this.difficulty.id === 'moderate' ? 0.85 : 0.62;
+        const diffMeleeWindup =
+          this.difficulty.id === 'easy' ? 0.46 : this.difficulty.id === 'moderate' ? 0.38 : 0.31;
+        const diffBarricadeWindup =
+          this.difficulty.id === 'easy' ? 0.48 : this.difficulty.id === 'moderate' ? 0.4 : 0.33;
+        if (g.x <= 1585) {
+          this.handleAct5DoorBreach(g);
+          continue;
+        }
+        if (g.attackWindup > 0) {
+          g.dir = dxToPlayer >= 0 && (!barricadeUp || g.x < 2112) ? 1 : -1;
+          g.attackWindup -= dt;
+          if (g.attackWindup <= 0) {
+            if (
+              this.dodgeTimer <= 0 &&
+              Math.abs(pCenterX - g.x) < 48 &&
+              Math.abs(pFootY - g.y) < 54
+            ) {
+              this.damagePlayer(1, g.x);
+            } else if (barricadeUp && g.x >= 2112 && g.x <= 2148) {
+              this.damageAct5Barricade(1);
+            }
+            g.attackCooldown = barricadeUp && g.x >= 2112 ? diffBarricadeCd : diffMeleeCd;
+          }
+        } else if (Math.abs(dxToPlayer) < 46 && sameElevation && g.attackCooldown <= 0) {
+          g.dir = dxToPlayer >= 0 ? 1 : -1;
+          g.attackWindup = diffMeleeWindup;
+        } else if (barricadeUp && g.x >= 2112) {
+          g.dir = -1;
+          if (g.x <= 2138) {
+            g.x = Math.max(2126, g.x);
+            if (g.attackCooldown <= 0) {
+              g.attackWindup = diffBarricadeWindup;
+            }
+          } else {
+            const step = g.speed * dt;
+            g.x = Math.max(2126, g.x - step);
+          }
+        } else {
+          g.dir = -1;
+          const step = g.speed * dt;
+          g.x = Math.max(1570, g.x - step);
+        }
+        const movedWave = Math.abs(g.x - prevX);
+        if (movedWave > 0.05) {
+          g.moving = true;
+          g.moveSpeed = movedWave / Math.max(dt, 0.0001);
+          g.walkPhase += movedWave / 14;
+        }
+        continue;
+      }
+
       const verticalDiff = g.y - pFootY;
+      const act3RoofExposed =
+        this.act.id === 3 &&
+        pCenterX >= 2550 &&
+        pCenterX <= 5600 &&
+        !this.crouching &&
+        verticalDiff > 0 &&
+        verticalDiff <= 190;
       const shooterElevationOk =
         sameElevation ||
+        act3RoofExposed ||
         (g.chasing && ((verticalDiff > 0 && verticalDiff <= 380) || (verticalDiff < 0 && verticalDiff >= -220)));
       const inChaseRange = Math.abs(dxToPlayer) < g.visionRange + 95;
       const isGroundGuard = g.y >= 590;
@@ -3309,27 +4852,25 @@ export class GameEngine {
       const canSeeThroughCover = this.stealthState !== 'hidden' || this.coverCompromisedTimer > 0;
 
       const forceManhuntChase = manhunt && (isGroundGuard || g.chasing);
-      const persistPrisonChase =
-        prisonAlert && g.chasing && canSeeThroughCover && (isGroundGuard || sameElevation);
       const normalChase =
-        g.chasing && canSeeThroughCover && sameElevation && inChaseRange;
+        g.chasing && canSeeThroughCover && (sameElevation || act3RoofExposed) && inChaseRange;
 
       const wasChasing = g.chasing;
-      if (forceManhuntChase || persistPrisonChase || normalChase) {
+      if (forceManhuntChase || normalChase) {
         g.chasing = true;
         g.alerted = true;
         g.investigateTimer = 0;
         g.investigateX = null;
         g.pauseTimer = 0;
         const aimLocked = g.aimTimer > 0 && g.aimTimer <= 0.22;
-        g.dir = (aimLocked ? g.aimTargetX - g.x : dxToPlayer) >= 0 ? 1 : -1;
+        g.dir = g.isMgGunner && dxToPlayer < 0 ? -1 : (aimLocked ? g.aimTargetX - g.x : dxToPlayer) >= 0 ? 1 : -1;
 
         if (!wasChasing && g.whistleCooldown <= 0 && !manhunt) {
           this.triggerWhistleAlert(g, pCenterX);
         }
 
         const sameSection = this.isSameGateSection(g.x, pCenterX);
-        const minHorizAim = sameElevation ? 115 : 85;
+        const minHorizAim = sameElevation ? 115 : act3RoofExposed ? 42 : 85;
         const maxDiagAim = manhunt ? 465 : 410;
         const diagDist = Math.hypot(dxToPlayer, pAimY - (g.y - 49));
         const canStartShot =
@@ -3391,6 +4932,13 @@ export class GameEngine {
               }
               g.attackCooldown = widePursuit ? 0.68 : 0.85;
             }
+          } else if (g.isMgGunner) {
+            // El artillero permanece emplazado detrás del trípode de la ametralladora mirando al oeste
+            if (dxToPlayer > 0 && Math.abs(dxToPlayer) < 95 && sameElevation) {
+              g.dir = 1;
+            } else {
+              g.dir = -1;
+            }
           } else if (
             this.stealthState !== 'hidden' &&
             Math.abs(dxToPlayer) < 40 &&
@@ -3398,7 +4946,7 @@ export class GameEngine {
             g.attackCooldown <= 0
           ) {
             g.attackWindup = widePursuit ? 0.31 : 0.38;
-          } else if (g.isShooter && !sameElevation && Math.abs(dxToPlayer) < 105) {
+          } else if (g.isShooter && !sameElevation && Math.abs(dxToPlayer) < (this.act.id === 3 ? 65 : 105)) {
             // Step outward from directly under a balcony/scaffold to secure an upward firing angle
             const preferOutward = dxToPlayer >= 0 ? -1 : 1;
             const canGoPrefer =
@@ -3409,7 +4957,7 @@ export class GameEngine {
             g.dir = stepDir;
             this.moveGuardStep(g, g.x + stepDir * step, boundMin, boundMax, step);
           } else if (Math.abs(dxToPlayer) > 8) {
-            const speedMult = manhunt ? 1.48 : prisonAlert ? 1.54 : 1.42;
+            const speedMult = manhunt ? 1.48 : 1.42;
             const step = g.speed * speedMult * dt;
             this.moveGuardStep(g, g.x + g.dir * step, boundMin, boundMax, step);
           }
@@ -3444,8 +4992,7 @@ export class GameEngine {
         } else {
           const patrolMin = Math.max(boundMin, g.minX);
           const patrolMax = Math.min(boundMax, g.maxX);
-          const patrolMult = prisonAlert ? 0.78 : 0.54;
-          const patrolSpeed = g.speed * patrolMult;
+          const patrolSpeed = g.speed * 0.54;
           const step = patrolSpeed * dt;
           if (patrolMax - patrolMin < 6) {
             const mid = (patrolMin + patrolMax) * 0.5;
@@ -3579,6 +5126,346 @@ export class GameEngine {
     }
   }
 
+  private getMountedPatrolDiffConfig(): {
+    baseSpeed: number;
+    minGap: number;
+    maxGap: number;
+    aimDuration: number;
+    shotMinInterval: number;
+    shotMaxInterval: number;
+  } {
+    if (this.difficulty.id === 'easy') {
+      return {
+        baseSpeed: 318,
+        minGap: 245,
+        maxGap: 360,
+        aimDuration: 1.5,
+        shotMinInterval: 3.0,
+        shotMaxInterval: 3.8,
+      };
+    }
+    if (this.difficulty.id === 'moderate') {
+      return {
+        baseSpeed: 348,
+        minGap: 225,
+        maxGap: 345,
+        aimDuration: 1.32,
+        shotMinInterval: 2.35,
+        shotMaxInterval: 3.05,
+      };
+    }
+    return {
+      baseSpeed: 380,
+      minGap: 210,
+      maxGap: 325,
+      aimDuration: 1.2,
+      shotMinInterval: 1.85,
+      shotMaxInterval: 2.4,
+    };
+  }
+
+  private updateMountedPatrols(dt: number): void {
+    if ((this.act.id !== 2 && this.act.id !== 4) || this.mountedPatrols.length === 0) return;
+    const pCenterX = this.px + PLAYER_W / 2;
+    const cfg = this.getMountedPatrolDiffConfig();
+    const groundY = this.act.platforms.find((p) => p.kind === 'ground')?.y ?? 600;
+    const viewW = this.getViewWidth();
+
+    for (const mp of this.mountedPatrols) {
+      mp.idlePhase += dt * 2.1;
+      mp.tailPhase += dt * (2.8 + this.windStrength * 4.5 + Math.abs(mp.vx) * 0.015);
+      if (mp.shotFlashTimer > 0) mp.shotFlashTimer = Math.max(0, mp.shotFlashTimer - dt);
+      for (const oid of Object.keys(mp.jumpedObstacles)) {
+        if (mp.jumpedObstacles[oid] > 0) {
+          mp.jumpedObstacles[oid] = Math.max(0, mp.jumpedObstacles[oid] - dt);
+        }
+      }
+
+      if (mp.state === 'cleared') continue;
+
+      if (mp.state === 'idle') {
+        if (pCenterX >= mp.triggerX && pCenterX <= mp.endX - 180) {
+          mp.state = 'chasing';
+          mp.x = Math.max(40, Math.min(this.camX - 55, pCenterX - 310));
+          mp.y = groundY;
+          mp.vx = Math.max(cfg.baseSpeed * 0.95, this.vx * 0.92);
+          mp.dir = 1;
+          mp.aimTimer = 0;
+          mp.aimTotal = cfg.aimDuration;
+          mp.shotCooldown = 1.45;
+          mp.hiddenBreakTimer = 0;
+          mp.jumpOffsetY = 0;
+          mp.jumpVy = 0;
+          chiptune.playSfx('alert', 0.95);
+          this.addCallout(
+            this.px + PLAYER_W / 2,
+            this.py - (this.horse?.mounted ? 52 : 24),
+            this.act.id === 4
+              ? '¡Patrulla del 10° de Caballería! Galopá hacia la frontera'
+              : '¡Patrulla montada! Galopá hacia el próximo galpón',
+            '#e09f3e',
+            2.3
+          );
+        }
+        continue;
+      }
+
+      if (mp.state === 'retreating') {
+        mp.dir = -1;
+        mp.vx = -235;
+        mp.x += mp.vx * dt;
+        mp.animPhase += dt * 9.5;
+        mp.pitch += (0 - mp.pitch) * Math.min(1, dt * 10);
+        if (mp.jumpOffsetY > 0 || mp.jumpVy !== 0) {
+          mp.jumpVy -= GRAVITY * dt;
+          mp.jumpOffsetY += mp.jumpVy * dt;
+          if (mp.jumpOffsetY <= 0) {
+            mp.jumpOffsetY = 0;
+            mp.jumpVy = 0;
+          }
+        }
+        if (mp.x < this.camX - 180 || mp.x < mp.triggerX - 360) {
+          mp.state = pCenterX >= mp.triggerX + 120 ? 'cleared' : 'idle';
+          mp.vx = 0;
+        }
+        continue;
+      }
+
+      // Chasing state
+      if (pCenterX >= mp.endX) {
+        mp.state = 'retreating';
+        mp.aimTimer = 0;
+        this.addCallout(
+          this.px + PLAYER_W / 2,
+          this.py - (this.horse?.mounted ? 50 : 22),
+          this.act.id === 4
+            ? '¡Dejaste atrás a la patrulla del 10° de Caballería!'
+            : '¡A salvo en la estancia! La patrulla se repliega',
+          '#78b889',
+          1.9
+        );
+        continue;
+      }
+
+      if (pCenterX < mp.triggerX - 340) {
+        mp.state = 'retreating';
+        mp.aimTimer = 0;
+        continue;
+      }
+
+      if (!this.horse?.mounted && this.stealthState === 'hidden') {
+        mp.hiddenBreakTimer += dt;
+        if (mp.hiddenBreakTimer >= 1.0) {
+          mp.state = 'retreating';
+          mp.aimTimer = 0;
+          this.addCallout(
+            this.px + PLAYER_W / 2,
+            this.py - 24,
+            'La patrulla te perdió de vista',
+            '#78b889',
+            1.8
+          );
+          continue;
+        }
+      } else {
+        mp.hiddenBreakTimer = 0;
+      }
+
+      // Ajuste dinámico de persecución: visible en el tercio izquierdo de la cámara (~210–360 px detrás de Soto)
+      const sotoInFord = Boolean(
+        this.horse?.mounted &&
+          this.act.hazards?.some(
+            (hz) => hz.kind === 'meltwater_ford' && pCenterX >= hz.x && pCenterX <= hz.x + hz.w
+          )
+      );
+      const isGallopingClean =
+        Boolean(this.horse?.mounted) &&
+        this.vx > 340 &&
+        (this.horse?.stumbleTimer ?? 0) <= 0;
+      const isTrottingFordClean =
+        sotoInFord && this.vx > 180 && (this.horse?.stumbleTimer ?? 0) <= 0;
+      const isStumblingOrSlow =
+        !isTrottingFordClean &&
+        ((this.horse?.stumbleTimer ?? 0) > 0 || this.vx <= 325 || !this.horse?.mounted);
+      const visibleLeftLimit = Math.max(230, viewW * 0.36);
+      const effectiveMaxGap = Math.max(cfg.minGap, Math.min(cfg.maxGap, visibleLeftLimit));
+      const desiredGap = isGallopingClean
+        ? effectiveMaxGap
+        : isStumblingOrSlow
+          ? cfg.minGap
+          : Math.max(cfg.minGap + 24, (cfg.minGap + effectiveMaxGap) * 0.56);
+
+      mp.dir = pCenterX >= mp.x ? 1 : -1;
+      const desiredX =
+        pCenterX >= mp.x - 24
+          ? Math.min(mp.endX - 65, pCenterX - desiredGap)
+          : Math.max(40, pCenterX + cfg.minGap);
+      const dx = desiredX - mp.x;
+
+      let targetVx: number;
+      if (pCenterX >= mp.x - 24) {
+        const sotoForwardVx = Math.max(0, this.vx);
+        if (sotoForwardVx > 60) {
+          targetVx = Math.max(
+            140,
+            Math.min(540, sotoForwardVx + Math.max(-145, Math.min(205, dx * 2.3)))
+          );
+        } else {
+          targetVx =
+            Math.abs(dx) < 16
+              ? 0
+              : Math.max(-240, Math.min(cfg.baseSpeed, dx * 2.5));
+        }
+      } else {
+        targetVx = Math.max(-360, Math.min(220, dx * 2.4));
+      }
+
+      const patrolFord =
+        mp.jumpOffsetY <= 1
+          ? this.act.hazards?.find(
+              (hz) => hz.kind === 'meltwater_ford' && mp.x >= hz.x && mp.x <= hz.x + hz.w
+            )
+          : undefined;
+      if (patrolFord) {
+        targetVx *= 0.62;
+        if (targetVx > 235) targetVx = 235;
+        const patrolInWater =
+          mp.x >= patrolFord.x + 145 && mp.x <= patrolFord.x + patrolFord.w - 145;
+        if (Math.abs(mp.vx) > 45 && Math.random() < (patrolInWater ? 0.34 : 0.22)) {
+          this.spawnWaterSplash(
+            mp.x - mp.dir * 10,
+            groundY + 2,
+            1,
+            patrolInWater ? 'water' : 'gravel'
+          );
+        }
+      }
+
+      mp.vx += (targetVx - mp.vx) * Math.min(1, dt * 7.5);
+      let nextX = Math.min(mp.endX - 50, mp.x + mp.vx * dt);
+      if (pCenterX >= mp.x - 24 && this.horse?.mounted) {
+        nextX = Math.min(nextX, pCenterX - Math.max(210, cfg.minGap - 4));
+      }
+      // Evitar que quede fuera del borde izquierdo una vez alcanzada la distancia de persecución sin pegarse encima de Soto
+      const maxFollowX = pCenterX - Math.max(210, cfg.minGap);
+      const minVisibleX =
+        pCenterX > mp.triggerX + 260
+          ? Math.min(maxFollowX, Math.max(40, this.camX + 36))
+          : 40;
+      mp.x = Math.max(minVisibleX, nextX);
+
+      // Salto limpio automático sobre tranqueras y zanjones para la patrulla perseguidora
+      if (mp.jumpOffsetY <= 0.1 && Math.abs(mp.vx) > 90) {
+        const lookAheadX = mp.x + Math.sign(mp.vx) * 34;
+        for (const p of this.act.platforms) {
+          if (p.kind !== 'barricade' || (mp.jumpedObstacles[p.id] ?? 0) > 0) continue;
+          if (lookAheadX >= p.x - 24 && lookAheadX <= p.x + p.w + 16) {
+            mp.jumpedObstacles[p.id] = 1.2;
+            mp.jumpVy = 540;
+            this.spawnDust(mp.x, groundY, 5);
+            break;
+          }
+        }
+        if (mp.jumpVy === 0) {
+          for (const hz of this.act.hazards ?? []) {
+            if (
+              (hz.kind !== 'dry_gully' && hz.kind !== 'barbed_wire') ||
+              (mp.jumpedObstacles[hz.id] ?? 0) > 0
+            ) {
+              continue;
+            }
+            if (lookAheadX >= hz.x - 20 && lookAheadX <= hz.x + hz.w + 12) {
+              mp.jumpedObstacles[hz.id] = 1.2;
+              mp.jumpVy = 510;
+              this.spawnDust(mp.x, groundY, 4);
+              break;
+            }
+          }
+        }
+      }
+
+      if (mp.jumpOffsetY > 0 || mp.jumpVy !== 0) {
+        mp.jumpVy -= GRAVITY * dt;
+        mp.jumpOffsetY += mp.jumpVy * dt;
+        if (mp.jumpOffsetY <= 0) {
+          mp.jumpOffsetY = 0;
+          mp.jumpVy = 0;
+          this.spawnDust(mp.x, groundY, 6);
+        }
+      }
+
+      mp.y = groundY - mp.jumpOffsetY;
+      const spd = Math.abs(mp.vx);
+      if (mp.jumpOffsetY > 0) {
+        const tPitch = mp.jumpVy > 0 ? -0.22 : 0.13;
+        mp.pitch += (tPitch - mp.pitch) * Math.min(1, dt * 10);
+      } else if (spd > 20) {
+        const gallop = spd > 315;
+        mp.animPhase += dt * (gallop ? 13 : 9.5) * Math.min(1.2, spd / (gallop ? 420 : 280));
+        const rock = gallop ? Math.sin(mp.animPhase) * 0.058 : Math.sin(mp.animPhase * 2) * 0.016;
+        mp.pitch += (rock - mp.pitch) * Math.min(1, dt * 12);
+        const stepIdx = Math.floor(mp.animPhase / Math.PI);
+        if (stepIdx !== mp.hoofStep) {
+          mp.hoofStep = stepIdx;
+          if (Math.abs(mp.x - pCenterX) < 620) {
+            chiptune.playSfx(gallop ? 'hoof_gallop' : 'hoof_trot', 0.32);
+            this.spawnDust(mp.x - mp.dir * 24, groundY, gallop ? 2 : 1);
+          }
+        }
+      }
+
+      // Telegrafiado de disparo alto con carabina
+      if (!this.ended && this.stealthState !== 'hidden') {
+        const distToPlayer = Math.abs(pCenterX - mp.x);
+        if (mp.aimTimer > 0) {
+          mp.aimTimer -= dt;
+          if (mp.aimTimer <= 0) {
+            mp.aimTimer = 0;
+            mp.shotFlashTimer = 0.16;
+            mp.shotCooldown =
+              cfg.shotMinInterval + Math.random() * (cfg.shotMaxInterval - cfg.shotMinInterval);
+            const muzzleX = mp.x + mp.dir * 28;
+            const muzzleY = groundY - 88 - mp.jumpOffsetY;
+            const aimY = this.horse?.mounted
+              ? this.py + STAND_H - 88
+              : groundY - 48;
+            const ddx = pCenterX - muzzleX;
+            const ddy = aimY - muzzleY;
+            const len = Math.hypot(ddx, ddy) || 1;
+            const bulletSpeed = 820;
+            this.bullets.push({
+              x: muzzleX,
+              y: muzzleY,
+              vx: (ddx / len) * bulletSpeed,
+              vy: (ddy / len) * bulletSpeed,
+              active: true,
+              highShot: true,
+            });
+            chiptune.playSfx('gunshot');
+            this.spawnImpactSparks(muzzleX, muzzleY, mp.dir, 6, 'metal');
+          }
+        } else if (distToPlayer >= 115 && distToPlayer <= 660) {
+          mp.shotCooldown -= dt;
+          if (mp.shotCooldown <= 0) {
+            mp.aimTotal = cfg.aimDuration;
+            mp.aimTimer = cfg.aimDuration;
+            chiptune.playSfx('aim_cue', 0.9);
+            if (!this.patrolFirstAimHintShown) {
+              this.patrolFirstAimHintShown = true;
+              this.addCallout(
+                this.px + PLAYER_W / 2,
+                this.py - (this.horse?.mounted ? 56 : 26),
+                '¡Te apuntan! Agachate sobre la montura [S]',
+                '#e09f3e',
+                2.2
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
   private updateCarriage(dt: number): void {
     if (!this.carriage) return;
     if (this.carriage.hit) {
@@ -3650,6 +5537,17 @@ export class GameEngine {
       if (dx < 54 && dy < 46) {
         this.detonateCarriage();
         this.bombProjectile.active = false;
+        return;
+      }
+    }
+
+    if (this.act.id === 6 && this.act6Phase === 'approach') {
+      if (
+        (Math.abs(this.bombProjectile.x - this.act6VarelaX) < 46 && this.bombProjectile.y >= 542) ||
+        this.bombProjectile.y >= 600
+      ) {
+        this.bombProjectile.active = false;
+        this.detonateAct6Bomb();
         return;
       }
     }
@@ -3748,24 +5646,15 @@ export class GameEngine {
       !mountedHorse &&
       ((inShadow && (this.crouching || Math.abs(this.vx) < 30)) || social.blendedInCrowd);
     const manhunt = this.act.id === 2 && this.manhuntActive;
-    const prisonAlert = this.act.id === 3 && this.prisonAlertActive;
-    const widePursuit = manhunt || prisonAlert;
+    const widePursuit = manhunt;
 
     let spottedByLight = false;
     let spottedByGuard = false;
     const pCenterX = this.px + PLAYER_W / 2;
     const pCenterY = this.py + this.currentHeight() / 2;
 
-    const prisonCoatDisguise =
-      this.act.id === 3 &&
-      this.hasWardenCoat &&
-      !prisonAlert &&
-      this.grounded &&
-      (this.crouching || this.paceMode === 'walk');
-    const effVisionScale =
-      social.visionMult * (prisonCoatDisguise ? 0.62 : 1) * (mountedHorse ? 1.25 : 1);
-    const effAlertScale =
-      social.alertMult * (prisonCoatDisguise ? 0.65 : 1) * (mountedHorse ? 1.18 : 1);
+    const effVisionScale = social.visionMult * (mountedHorse ? 1.25 : 1);
+    const effAlertScale = social.alertMult * (mountedHorse ? 1.18 : 1);
 
     let anyGuardChasing = false;
     const shadowCompromised = hiddenInShadow && this.coverCompromisedTimer > 0;
@@ -3777,8 +5666,17 @@ export class GameEngine {
         }
         const dx = pCenterX - g.x;
         const dy = Math.abs(pCenterY - (g.y - 34));
+        const pFootY = this.py + this.currentHeight();
+        const roofExposed =
+          this.act.id === 3 &&
+          pCenterX >= 2550 &&
+          pCenterX <= 5600 &&
+          !this.crouching &&
+          pFootY <= 515 &&
+          g.y >= 585;
+        const maxVertVision = roofExposed ? 190 : 72;
         const visionReach = (widePursuit ? g.visionRange * 1.25 : g.visionRange) * effVisionScale;
-        if (!hiddenInShadow && dy < 72 && dx * g.dir > 0 && Math.abs(dx) < visionReach) {
+        if (!hiddenInShadow && dy < maxVertVision && dx * g.dir > 0 && Math.abs(dx) < visionReach) {
           spottedByGuard = true;
           g.alerted = true;
           if (
@@ -3800,22 +5698,18 @@ export class GameEngine {
           } else {
             this.coverCompromisedTimer = Math.max(this.coverCompromisedTimer, 0.7);
           }
-        } else if (shadowCompromised && g.chasing && Math.abs(dx) < visionReach && Math.abs(pCenterY - (g.y - 34)) < 75) {
+        } else if (
+          shadowCompromised &&
+          g.chasing &&
+          Math.abs(dx) < visionReach &&
+          Math.abs(pCenterY - (g.y - 34)) < (roofExposed ? 195 : 75)
+        ) {
           spottedByGuard = true;
           g.alerted = true;
           if (this.coverSpotCalloutCooldown <= 0) {
             this.coverSpotCalloutCooldown = 2.6;
             this.addCallout(pCenterX, this.py - 22, '¡Te vieron esconderte!', '#e09f3e');
           }
-        } else if (
-          !hiddenInShadow &&
-          prisonAlert &&
-          this.isSameGateSection(g.x, pCenterX) &&
-          Math.abs(dx) < 460 &&
-          Math.abs(pCenterY - (g.y - 34)) < 160
-        ) {
-          g.alerted = true;
-          g.chasing = true;
         } else if (!g.chasing) {
           g.alerted = false;
         }
@@ -3878,23 +5772,6 @@ export class GameEngine {
       } else {
         this.stealthState = 'visible';
       }
-    }
-
-    if (this.act.id === 3 && this.stealthState === 'detected' && !this.prisonAlertActive) {
-      this.prisonAlertActive = true;
-      this.addCallout(
-        pCenterX,
-        this.py - 30,
-        '¡Fuga descubierta! ¡Los celadores cierran el cerco!',
-        '#e64646'
-      );
-      for (const g of this.guards) {
-        if (!g.defeated && this.isSameGateSection(g.x, pCenterX)) {
-          g.alerted = true;
-          g.chasing = true;
-        }
-      }
-      this.emitHud();
     }
 
     if (this.stealthState === 'detected' && prevStealth !== 'detected') {
@@ -3966,6 +5843,7 @@ export class GameEngine {
     const pBot = this.py + this.currentHeight();
 
     for (const hz of this.act.hazards) {
+      if (hz.kind === 'meltwater_ford') continue;
       if (
         pRight > hz.x + 4 &&
         pLeft < hz.x + hz.w - 4 &&
@@ -4009,7 +5887,30 @@ export class GameEngine {
         this.triggeredDialogueIds.add(dt.id);
         this.clearHeldInputs();
         let lines = dt.lines;
-        if (dt.alliesAlreadyRalliedLines) {
+        if (this.act.id === 3 && dt.id === 'dt3_tehuelches') {
+          const shots = this.difficulty.id === 'easy' ? 4 : 3;
+          lines = dt.lines.map((line, idx) =>
+            idx === 0
+              ? {
+                  ...line,
+                  text: `¡No es la policía, Font! Es el 10° de Caballería del Ejército, y bajaron una ametralladora en las vías. Tomá este revólver: tiene apenas ${shots} balas; cuando se acaben, volvemos a tirar piedras.`,
+                }
+              : line
+          );
+          if (!this.act3RevolverPickedUp) {
+            this.pendingAct3RevolverGrant = true;
+          }
+        } else if (this.act.id === 5 && dt.id === 'dt5_paulina') {
+          const gained = Math.min(2, this.maxStones - this.stones);
+          this.stones += gained;
+          this.stamina = Math.min(this.maxStamina, this.stamina + 20);
+          this.staminaExhausted = false;
+          this.act5PendingRallies = true;
+          this.act5PendingDilemma = true;
+          chiptune.playSfx('rally');
+          this.spawnSparkles(1584, 548, '#e09f3e');
+          this.emitHud();
+        } else if (dt.alliesAlreadyRalliedLines) {
           const zoneAllies = this.allies.filter((a) => a.x >= dt.x - 120 && a.x <= dt.x + 340);
           if (zoneAllies.length > 0 && zoneAllies.every((a) => a.rallied)) {
             lines = dt.alliesAlreadyRalliedLines;
@@ -4073,6 +5974,8 @@ export class GameEngine {
       this.stones += gained;
       this.stamina = this.maxStamina;
       this.staminaExhausted = false;
+      this.horseStamina = this.horseMaxStamina;
+      this.horseExhausted = false;
       this.speedBoostScale = 1.12;
       this.alertLevel = Math.min(100, this.alertLevel + 25);
       this.chosenDilemmaOutcome =
@@ -4086,27 +5989,43 @@ export class GameEngine {
           : 'Estamina plena · +12% agilidad · +25% alerta',
         '#e09f3e'
       );
-    } else if (choiceId === 'liberar_presos') {
+    } else if (choiceId === 'dispersar_jovenes') {
+      const gained = Math.min(4, this.maxStones - this.stones);
+      this.stones += gained;
+      this.stamina = this.maxStamina;
+      this.staminaExhausted = false;
+      this.alertLevel = Math.max(0, this.alertLevel - 25);
+      this.chosenDilemmaOutcome =
+        'Dispersaste a los peones jóvenes por los cañadones antes del choque y cubriste la retirada hacia Estación Jaramillo.';
+      chiptune.playSfx('pickup_stone');
+      this.addCallout(
+        this.px + PLAYER_W / 2,
+        this.py - 22,
+        gained > 0
+          ? `+${gained} piedras · Estamina plena · -25% alerta`
+          : 'Estamina plena · -25% alerta',
+        '#78b889'
+      );
+    } else if (choiceId === 'columna_unida') {
       for (const a of this.allies) {
-        if (a.x >= 3050 && !a.rallied) {
+        if (a.x >= 5600 && !a.rallied) {
           a.rallied = true;
           this.spawnSparkles(a.x, a.y - 42, '#c82828');
         }
       }
-      const extraPrisoners = [
-        { id: 'w3_ally_free1', x: 3340, minX: 3150, maxX: 4590 },
-        { id: 'w3_ally_free2', x: 4790, minX: 4700, maxX: 5860 },
-        { id: 'w3_ally_free3', x: 4865, minX: 4700, maxX: 5860 },
+      const extraCarreros = [
+        { id: 'w3_ally_col1', x: 5900, minX: 5720, maxX: 7560 },
+        { id: 'w3_ally_col2', x: 6220, minX: 5720, maxX: 7560 },
       ];
-      for (const ep of extraPrisoners) {
-        if (!this.allies.some((a) => a.id === ep.id)) {
+      for (const ec of extraCarreros) {
+        if (!this.allies.some((a) => a.id === ec.id)) {
           this.allies.push({
-            id: ep.id,
-            x: ep.x,
+            id: ec.id,
+            x: ec.x,
             y: 600,
-            minX: ep.minX,
-            maxX: ep.maxX,
-            kind: 'prisoner',
+            minX: ec.minX,
+            maxX: ec.maxX,
+            kind: 'fighter',
             rallied: true,
             hasFlag: false,
             dir: 1,
@@ -4116,86 +6035,180 @@ export class GameEngine {
             ducking: false,
             moving: false,
             moveSpeed: 0,
+            meleeAnim: 0,
+            meleeCooldown: 0.4 + Math.random() * 0.4,
+            overwhelmedTimer: 0,
           });
-          this.spawnSparkles(ep.x, 555, '#c82828');
+          this.spawnSparkles(ec.x, 555, '#c82828');
         }
       }
+      this.maxHealth += 1;
       this.health = Math.min(this.maxHealth, this.health + 1);
-      this.searchlightAlertMult = 1.45;
-      this.alertLevel = Math.min(100, this.alertLevel + 35);
+      this.alertLevel = Math.min(100, this.alertLevel + 30);
       for (const g of this.guards) {
-        if (!g.defeated && g.x >= 3250 && g.x <= 4650) {
+        if (!g.defeated && g.x >= 6200 && g.x <= 7600) {
           g.alerted = true;
         }
       }
       this.chosenDilemmaOutcome =
-        'Abriste las celdas del pabellón y sumaste presos solidarios rumbo al Canal Beagle.';
+        'Mantuviste unida a la columna de carreros veteranos para exigir garantías colectivas frente a Estación Jaramillo.';
       chiptune.playSfx('rally');
       this.addCallout(
         this.px + PLAYER_W / 2,
         this.py - 22,
-        '+3 presos aliados · +1 Vitalidad · Torres en alerta',
+        '+2 aliados en el cañadón · +1 Vitalidad · Patrullas en alerta',
         '#e09f3e'
       );
-    } else if (choiceId === 'sigilo_apolinario') {
-      const gained = Math.min(3, this.maxStones - this.stones);
-      this.stones += gained;
-      this.stamina = this.maxStamina;
-      this.staminaExhausted = false;
-      this.alertLevel = 0;
-      this.prisonAlertActive = false;
+    } else if (choiceId === 'convencer_rezagados') {
+      for (const a of this.allies) {
+        if (a.id.startsWith('w4_rez')) {
+          a.rallied = true;
+          a.dispersing = false;
+          a.dir = 1;
+          this.spawnSparkles(a.x, a.y - 42, '#c82828');
+        }
+      }
+      this.maxHealth += 1;
+      this.health = Math.min(this.maxHealth, this.health + 1);
+      this.alertLevel = Math.min(100, this.alertLevel + 30);
+      for (const g of this.guards) {
+        if (!g.defeated && g.x >= 2300 && g.x <= 4250) {
+          g.alerted = true;
+          g.visionRange = Math.round(g.visionRange * 1.18);
+          g.speed = Math.round(g.speed * 1.07);
+        }
+      }
       this.chosenDilemmaOutcome =
-        'Mantuviste el plan silencioso con Apolinario sin despertar a las torres de guardia.';
-      chiptune.playSfx('stealth_hide');
+        'Convenciste a los peones rezagados de no fiarse del bando militar y sumarse al avance por los corrales.';
+      chiptune.playSfx('rally');
       this.addCallout(
         this.px + PLAYER_W / 2,
         this.py - 22,
-        `+${gained} piedras · Sigilo preservado · Estamina plena`,
-        '#78b889'
+        'Los 2 peones te acompañan · +1 Vitalidad · Mayor alerta militar',
+        '#e09f3e'
       );
-    } else if (choiceId === 'resguardar_listas') {
+    } else if (choiceId === 'partir_rapido') {
+      for (const a of this.allies) {
+        if (a.id.startsWith('w4_rez')) {
+          a.rallied = false;
+          a.dispersing = true;
+          a.dir = -1;
+          this.spawnDust(a.x, a.y, 4);
+        }
+      }
       const gained = Math.min(4, this.maxStones - this.stones);
       this.stones += gained;
       this.stamina = this.maxStamina;
       this.staminaExhausted = false;
+      this.speedBoostScale = 1.1;
+      this.alertLevel = Math.max(0, this.alertLevel - 20);
       for (const g of this.guards) {
-        if (!g.defeated && g.kind === 'liga' && g.x >= 2450) {
-          g.alerted = true;
+        if (!g.defeated && g.x >= 2300 && g.x <= 4250) {
+          g.alerted = false;
+          g.visionRange = Math.round(g.visionRange * 0.85);
         }
       }
       this.chosenDilemmaOutcome =
-        'Resguardaste las listas con miles de firmas y multiplicaste el volanteo rumbo a Plaza de Mayo.';
-      chiptune.playSfx('pickup_pamphlet');
+        'Partiste en silencio aprovechando la penumbra previa al relevo; los rezagados se dispersaron y las patrullas quedaron menos alerta.';
+      chiptune.playSfx('pickup_stone');
       this.addCallout(
         this.px + PLAYER_W / 2,
         this.py - 22,
-        `+${gained} volantes · Estamina plena`,
-        '#e09f3e'
+        gained > 0
+          ? `+${gained} piedras · Estamina plena · Menor alerta`
+          : 'Estamina plena · +10% agilidad · Menor alerta',
+        '#78b889'
       );
-    } else if (choiceId === 'frenar_brigada') {
-      this.speedBoostScale = 1.08;
-      this.alertLevel = Math.min(100, this.alertLevel + 15);
-      for (const g of this.guards) {
-        if (!g.defeated && g.kind === 'liga' && g.x >= 2500 && g.x <= 3250) {
-          g.stunTimer = Math.max(g.stunTimer, 2.8);
-          g.chasing = false;
-        }
-      }
+    } else if (choiceId === 'trabar_puertas') {
+      const gained = Math.min(3, this.maxStones - this.stones);
+      this.stones += gained;
+      this.maxHealth += 1;
+      this.health = Math.min(this.maxHealth, this.health + 1);
+      this.stamina = this.maxStamina;
+      this.staminaExhausted = false;
+      this.act5DefenseMode = 'barricade';
+      this.act5BarricadeHp = this.getAct5BarricadeMaxHp();
+      this.act5BarricadeFlash = 0;
+      this.act5BriefingDone = true;
+      this.act5Breaches = 0;
+      this.act5Wave = 1;
+      this.act5WaveDelayTimer = 0.65;
+      this.spawnSparkles(2096, 566, '#e09f3e');
       this.chosenDilemmaOutcome =
-        'Organizaste piquetes solidarios para frenar el hostigamiento de la Liga Patriótica.';
+        'Trabaron el portón con mesas y tablones para desgastar desde el patio a los soldados del 10° antes de que cedieran las maderas.';
+      chiptune.playSfx('pickup_medkit');
+      this.addCallout(
+        this.px + PLAYER_W / 2,
+        this.py - 24,
+        gained > 0
+          ? `Portón trabado · +${gained} objetos · +1 Vitalidad`
+          : 'Portón trabado · +1 Vitalidad · ¡Tanda 1/3!',
+        '#78b889',
+        2.3
+      );
+    } else if (choiceId === 'salir_al_frente') {
+      this.act5DefenseMode = 'frontline';
+      this.act5BarricadeHp = 0;
+      this.act5BarricadeFlash = 0;
+      this.allyFireRateScale = 0.78;
+      this.speedBoostScale = 1.08;
+      this.act5BriefingDone = true;
+      this.act5Breaches = 0;
+      this.act5Wave = 1;
+      this.act5WaveDelayTimer = 0.65;
+      this.chosenDilemmaOutcome =
+        'Plantaron cara sin tranca ni cobertura al frente del zaguán, cerrando una línea firme a escobazos frente a Puerto San Julián.';
       chiptune.playSfx('rally');
       this.addCallout(
         this.px + PLAYER_W / 2,
-        this.py - 22,
-        'Brigadas cercanas aturdidas · Paso ágil',
-        '#78b889'
+        this.py - 24,
+        '¡Línea firme al frente! Mayor empuje y daño de escoba · ¡Tanda 1/3!',
+        '#e09f3e',
+        2.3
+      );
+    } else if (choiceId === 'serenidad_civil') {
+      this.maxHealth += 1;
+      this.health = Math.min(this.maxHealth, this.health + 1);
+      this.stamina = this.maxStamina;
+      this.staminaExhausted = false;
+      this.alertLevel = Math.max(0, this.alertLevel - 20);
+      this.act6ExtraTime = 1.2;
+      this.chosenDilemmaOutcome =
+        'Mediste cada paso con serenidad para resguardar a los vecinos de Fitz Roy antes de ejecutar la acción.';
+      chiptune.playSfx('pickup_medkit');
+      this.addCallout(
+        this.px + PLAYER_W / 2,
+        this.py - 24,
+        '+1 Vitalidad · Estamina plena · +1,2s antes del agente',
+        '#78b889',
+        2.2
+      );
+    } else if (choiceId === 'avance_decidido') {
+      const gained = Math.min(3, this.maxStones - this.stones);
+      this.stones += gained;
+      this.stamina = this.maxStamina;
+      this.staminaExhausted = false;
+      this.speedBoostScale = 1.1;
+      this.alertLevel = Math.min(100, this.alertLevel + 20);
+      this.act6ExtraTime = 0;
+      this.chosenDilemmaOutcome =
+        'Avanzaste decidido hacia Fitz Roy 2461 asumiendo desde el primer instante todas las consecuencias.';
+      chiptune.playSfx('pickup_stone');
+      this.addCallout(
+        this.px + PLAYER_W / 2,
+        this.py - 24,
+        gained > 0
+          ? `+${gained} piedras · +10% agilidad · Estamina plena`
+          : '+10% agilidad · Estamina plena',
+        '#e09f3e',
+        2.2
       );
     }
     this.emitHud();
   }
 
   private findStealableKeyGuard(): RuntimeGuard | null {
-    if (this.act.id === 3 && !this.hasEscapeMap) return null;
+    if (this.act.id === 3) return null;
     const cx = this.px + PLAYER_W / 2;
     const cy = this.py + this.currentHeight() / 2;
     for (const g of this.guards) {
@@ -4224,8 +6237,28 @@ export class GameEngine {
     const cx = this.px + PLAYER_W / 2;
     const cy = this.py + this.currentHeight() / 2;
 
-    // Acto II: montado, [E] siempre desmonta (y avisa claramente si estás frente a una estancia, cartel o panfleto)
-    if (this.act.id === 2 && this.horse?.mounted) {
+    // Acto II y Acto IV: montado, [E] siempre desmonta (y avisa claramente frente al Retén, al Hito o un interactuable)
+    if ((this.act.id === 2 || this.act.id === 4) && this.horse?.mounted) {
+      if (this.act.id === 4) {
+        const retenGate = this.gates.find((g) => g.id === 'gate4_reten' && !g.open);
+        if (retenGate && Math.abs(cx - (retenGate.x + retenGate.w / 2)) < 175) {
+          return {
+            item: null,
+            ally: null,
+            keyGuard: null,
+            prompt: '[E] Retén fronterizo · Desmontá para cruzar a pie',
+          };
+        }
+        const hito = this.interactables.find((i) => i.id === 'exit4_hito');
+        if (hito && Math.abs(cx - (hito.x + hito.w / 2)) < hito.w / 2 + 64) {
+          return {
+            item: hito,
+            ally: null,
+            keyGuard: null,
+            prompt: '[E] Desmontar en el Hito Fronterizo',
+          };
+        }
+      }
       let nearSomething = false;
       for (const inter of this.interactables) {
         if (inter.kind === 'brazier' || inter.kind === 'horse_trough') continue;
@@ -4243,15 +6276,6 @@ export class GameEngine {
         if (Math.abs(cx - icx) < inter.w / 2 + 64) {
           nearSomething = true;
           break;
-        }
-      }
-      if (!nearSomething) {
-        for (const p of this.act.pamphlets) {
-          if (p.isInteractiveClipping || this.collectedPamphlets.has(p.id)) continue;
-          if (Math.abs(cx - p.x) < 58) {
-            nearSomething = true;
-            break;
-          }
         }
       }
       return {
@@ -4272,31 +6296,41 @@ export class GameEngine {
       };
     }
 
-    for (const a of this.allies) {
-      if (a.rallied) continue;
-      if (Math.abs(cx - a.x) < 62 && Math.abs(cy - (a.y - 30)) < 60) {
-        return {
-          item: null,
-          ally: a,
-          keyGuard: null,
-          prompt:
-            this.act.id === 3
-              ? '[E] Reagrupar a los reclusos contra los celadores'
-              : '[E] Reagrupar a los compañeros contra el pelotón',
-        };
+    let nearestAlly: RuntimeAlly | null = null;
+    let nearestAllyDist = 62;
+    if (this.act.id !== 5) {
+      for (const a of this.allies) {
+        if (a.rallied || a.dispersing || a.id.startsWith('w4_rez')) continue;
+        const dist = Math.abs(cx - a.x);
+        if (dist < nearestAllyDist && Math.abs(cy - (a.y - 30)) < 60) {
+          nearestAllyDist = dist;
+          nearestAlly = a;
+        }
       }
+    }
+    if (nearestAlly) {
+      return {
+        item: null,
+        ally: nearestAlly,
+        keyGuard: null,
+        prompt:
+          this.act.id === 3
+            ? '[E] Reagrupar a los carreros y peones'
+            : this.act.id === 4
+              ? '[E] Sumar al peón de La Anita'
+              : '[E] Reagrupar a los compañeros contra el pelotón',
+      };
     }
 
     for (const inter of this.interactables) {
       if (inter.kind === 'comrade' && this.rescuedIds.has(inter.id)) continue;
-      if (inter.kind === 'coalition_stop' && this.coalitionIds.has(inter.id)) continue;
+      if (inter.kind === 'retreat_signal' && this.act3RetreatSignaled) continue;
       if (inter.kind === 'bomb_stash' && this.hasBomb) continue;
       if (inter.kind === 'lever' && this.activatedIds.has(inter.id)) continue;
       if (
         (inter.kind === 'barricade_build' ||
           inter.kind === 'historic_object' ||
           inter.kind === 'printing_press' ||
-          inter.kind === 'fusebox' ||
           inter.kind === 'telegraph_pole' ||
           inter.kind === 'estancia_post') &&
         this.activatedIds.has(inter.id)
@@ -4308,6 +6342,27 @@ export class GameEngine {
         if (!this.activeMedkitIds.has(inter.id) || this.activatedIds.has(inter.id)) continue;
       }
       if (inter.kind === 'brazier' || inter.kind === 'horse_trough') continue;
+      if (
+        this.act.id === 5 &&
+        inter.id === 'exit5_comision' &&
+        (this.act5Wave < 4 || this.act5CommissionProgress < 0.85)
+      ) {
+        continue;
+      }
+      if (this.act.id === 6 && inter.id === 'act6_fitzroy_target') {
+        if (this.act6Phase !== 'approach') continue;
+        if (Math.abs(cx - this.act6VarelaX) <= 270 && Math.abs(cy - 550) < 110) {
+          return {
+            item: inter,
+            ally: null,
+            keyGuard: null,
+            prompt: this.isAct6GirlInDangerZone()
+              ? '¡Esperá! Hay una niña en la vereda'
+              : '[E / Q] Lanzar paquete sobre Varela',
+          };
+        }
+        continue;
+      }
 
       const icx = inter.x + inter.w / 2;
       const icy = inter.y + inter.h / 2;
@@ -4331,44 +6386,39 @@ export class GameEngine {
             };
           }
         }
-        if (
-          this.act.id === 4 &&
-          inter.kind === 'exit_door' &&
-          this.coalitionIds.size < 3
-        ) {
-          return {
-            item: inter,
-            ally: null,
-            keyGuard: null,
-            prompt: `Faltan adhesiones para el mitin (${this.coalitionIds.size}/3 · FORA, PS y PC)`,
-          };
+        if (this.act.id === 5 && inter.id === 'exit5_comision') {
+          const rem = this.getAct5Part2Remaining();
+          if (rem > 0) {
+            return {
+              item: inter,
+              ally: null,
+              keyGuard: null,
+              prompt: `Resiste frente a La Catalana · Tanda ${Math.max(1, this.act5Wave)}/3`,
+            };
+          }
         }
-        if (
-          this.act.id === 3 &&
-          inter.kind === 'lever' &&
-          inter.targetGateId &&
-          !this.collectedKeys.has(inter.targetGateId)
-        ) {
+        if (inter.kind === 'retreat_signal' && !this.act3MgCleared) {
           return {
             item: inter,
             ally: null,
             keyGuard: null,
-            prompt: this.hasEscapeMap
-              ? 'Cerrado con llave · Róbasela al celador del sector'
-              : 'Cerrado con llave · Halla el mapa en los talleres para ubicar al celador',
+            prompt: 'Paso bloqueado · Silencia la ametralladora del tren',
           };
         }
         return { item: inter, ally: null, keyGuard: null, prompt: `[E] ${inter.label}` };
       }
     }
 
-    if (this.act.id === 2 && this.horse && !this.horse.mounted) {
+    if ((this.act.id === 2 || this.act.id === 4) && this.horse && !this.horse.mounted) {
       if (Math.abs(cx - this.horse.x) < 62 && Math.abs(this.py + this.currentHeight() - this.horse.y) < 54) {
         return {
           item: null,
           ally: null,
           keyGuard: null,
-          prompt: '[E] Montar caballo criollo',
+          prompt:
+            this.act.id === 4 && this.horse.x >= 4300 && this.horse.x <= 4450
+              ? '[E] Montar y escapar hacia la cordillera'
+              : '[E] Montar caballo criollo',
         };
       }
     }
@@ -4379,15 +6429,22 @@ export class GameEngine {
   private updateInteractions(): void {
     if (this.interactBuffer <= 0) return;
 
-    if (this.act.id === 2 && this.horse?.mounted) {
+    if ((this.act.id === 2 || this.act.id === 4) && this.horse?.mounted) {
       this.interactBuffer = 0;
+      const cx = this.px + PLAYER_W / 2;
+      const hito =
+        this.act.id === 4 ? this.interactables.find((i) => i.id === 'exit4_hito') : undefined;
+      const atHito = Boolean(hito && Math.abs(cx - (hito.x + hito.w / 2)) < hito.w / 2 + 64);
       this.dismountHorse();
+      if (atHito && hito) {
+        this.completeExitInteraction(hito);
+      }
       return;
     }
 
     const { item, ally, keyGuard } = this.getNearbyInteractable();
 
-    if (!item && !ally && !keyGuard && this.act.id === 2 && this.horse && !this.horse.mounted) {
+    if (!item && !ally && !keyGuard && (this.act.id === 2 || this.act.id === 4) && this.horse && !this.horse.mounted) {
       const cx = this.px + PLAYER_W / 2;
       if (Math.abs(cx - this.horse.x) < 62 && Math.abs(this.py + this.currentHeight() - this.horse.y) < 54) {
         this.interactBuffer = 0;
@@ -4409,13 +6466,26 @@ export class GameEngine {
 
     if (ally) {
       this.interactBuffer = 0;
-      for (const other of this.allies) {
-        if (!other.rallied && Math.abs(other.x - ally.x) < 160) {
-          other.rallied = true;
-          this.spawnSparkles(other.x, other.y - 45, '#c82828');
+      if (this.act.id === 5) {
+        ally.rallied = true;
+        this.spawnSparkles(ally.x, ally.y - 45, '#c82828');
+        const count = this.getAct5RalliedCount();
+        this.addCallout(
+          ally.x,
+          ally.y - 74,
+          `¡${ally.displayName || 'Compañera'} se suma! (${count}/4)`,
+          '#e09f3e',
+          1.9
+        );
+      } else {
+        for (const other of this.allies) {
+          if (!other.rallied && Math.abs(other.x - ally.x) < 160) {
+            other.rallied = true;
+            this.spawnSparkles(other.x, other.y - 45, '#c82828');
+          }
         }
+        this.addCallout(ally.x, ally.y - 72, '¡Compañeros reagrupados!', '#e09f3e');
       }
-      this.addCallout(ally.x, ally.y - 72, '¡Compañeros reagrupados!', '#e09f3e');
       chiptune.playSfx('rally');
       this.emitHud();
       return;
@@ -4450,69 +6520,30 @@ export class GameEngine {
         this.addCallout(
           item.x + item.w / 2,
           item.y - 14,
-          this.isFlyerAct ? 'Volantes al máximo' : 'Adoquines al máximo',
+          this.act.id === 5
+            ? 'Objetos al máximo'
+            : this.act.id === 3 || this.act.id === 4
+              ? 'Piedras al máximo'
+              : 'Adoquines al máximo',
           '#e09f3e'
         );
         return;
       }
       this.usedStonePiles.add(item.id);
-      const batch = this.isFlyerAct ? 4 : 3;
-      const gained = Math.min(batch, this.maxStones - this.stones);
+      const gained = Math.min(3, this.maxStones - this.stones);
       this.stones += gained;
-      chiptune.playSfx(this.isFlyerAct ? 'pickup_pamphlet' : 'pickup_stone');
+      chiptune.playSfx('pickup_stone');
       this.addCallout(
         item.x + item.w / 2,
         item.y - 14,
-        this.isFlyerAct ? `+${gained} volantes` : `+${gained} adoquines`,
+        this.act.id === 5
+          ? `+${gained} objetos`
+          : this.act.id === 3 || this.act.id === 4
+            ? `+${gained} piedras`
+            : `+${gained} adoquines`,
         '#e09f3e'
       );
       this.spawnSparkles(item.x + item.w / 2, item.y + 10, '#c8b8a4');
-      this.emitHud();
-    } else if (item.kind === 'coalition_stop') {
-      this.coalitionIds.add(item.id);
-      chiptune.playSfx('rally');
-      this.spawnSparkles(item.x + item.w / 2, item.y + 14, '#e09f3e');
-      this.addCallout(
-        item.x + item.w / 2,
-        item.y - 22,
-        `Adhesión sumada (${this.coalitionIds.size}/3)`,
-        '#e09f3e'
-      );
-      this.clearHeldInputs();
-      if (item.id === 'coal4_fora') {
-        this.callbacks.onTriggerDialogue([
-          {
-            speaker: 'salvadora',
-            name: 'Salvadora Medina Onrubia',
-            role: 'Comité Pro-Presos Sociales · FORA',
-            text: 'Aquí van los pliegos de las Sociedades de Resistencia, «La Protesta» y «La Antorcha». Lleva también mi carta abierta exigiendo el indulto para Simón.',
-          },
-          {
-            speaker: 'militante',
-            name: 'Militante obrera',
-            role: 'Campaña por la Liberación',
-            text: 'Con las firmas libertarias en mano sigo por Avenida de Mayo hacia la Casa del Pueblo.',
-          },
-        ]);
-      } else if (item.id === 'coal4_ps') {
-        this.callbacks.onTriggerDialogue([
-          {
-            speaker: 'socialista',
-            name: 'Delegado del Partido Socialista',
-            role: 'Casa del Pueblo · La Vanguardia',
-            text: 'Aunque rechazamos el atentado individual como método político, veinte años de tormento en Ushuaia son una infamia inadmisible. Sumamos nuestra exigencia de indulto.',
-          },
-        ]);
-      } else {
-        this.callbacks.onTriggerDialogue([
-          {
-            speaker: 'comunista',
-            name: 'Militante del Partido Comunista',
-            role: 'Fundado en 1918 · Socorro Rojo',
-            text: 'Nosotros apostamos a la organización de masas y del partido de la clase obrera, no a los actos aislados. Pero por los presos sociales y contra la Liga Patriótica marchamos codo a codo.',
-          },
-        ]);
-      }
       this.emitHud();
     } else if (item.kind === 'bomb_stash') {
       this.hasBomb = true;
@@ -4531,11 +6562,6 @@ export class GameEngine {
         );
         return;
       }
-      if (this.act.id === 3 && item.targetGateId && !this.collectedKeys.has(item.targetGateId)) {
-        chiptune.playSfx('locked');
-        this.addCallout(item.x + item.w / 2, item.y - 16, '¡Falta la llave del celador!', '#e09f3e');
-        return;
-      }
       this.activatedIds.add(item.id);
       if (item.targetGateId) {
         for (const g of this.gates) {
@@ -4547,7 +6573,11 @@ export class GameEngine {
       this.addCallout(
         item.x + item.w / 2,
         item.y - 14,
-        this.act.id === 1 ? '¡Retén policial abierto!' : '¡Portón abierto!',
+        this.act.id === 1
+          ? '¡Retén policial abierto!'
+          : this.act.id === 4
+            ? '¡Barrera del retén levantada!'
+            : '¡Portón abierto!',
         '#e09f3e'
       );
       this.spawnSparkles(item.x + item.w / 2, item.y + 15, '#e09f3e');
@@ -4560,26 +6590,7 @@ export class GameEngine {
       this.spawnSparkles(item.x + item.w / 2, item.y + 18, '#e09f3e');
       this.addCallout(item.x + item.w / 2, item.y - 16, '¡Barricada obrera levantada!', '#e09f3e');
       this.emitHud();
-      } else if (item.kind === 'fusebox') {
-        this.activatedIds.add(item.id);
-        if (item.targetSearchlightId) {
-          this.disabledSearchlightIds.add(item.targetSearchlightId);
-        }
-        chiptune.playSfx('shield_block');
-        this.triggerShake(3.2, 0.2);
-        this.spawnImpactSparks(item.x + item.w / 2, item.y + 18, this.facing, 12, 'metal');
-        this.spawnSparkles(item.x + item.w / 2, item.y + 16, '#e09f3e');
-        if (!this.crouching) {
-          this.emitNoise(item.x + item.w / 2, item.y + item.h / 2, 180, false);
-        }
-        this.addCallout(
-          item.x + item.w / 2,
-          item.y - 22,
-          '¡Reflector saboteado! Torre a oscuras',
-          '#e09f3e'
-        );
-        this.emitHud();
-      } else if (item.kind === 'telegraph_pole') {
+    } else if (item.kind === 'telegraph_pole') {
         this.activatedIds.add(item.id);
         chiptune.playSfx('wire_cut');
         this.triggerShake(3.2, 0.2);
@@ -4598,41 +6609,32 @@ export class GameEngine {
         this.emitHud();
       } else if (item.kind === 'historic_object') {
       this.activatedIds.add(item.id);
-      if (item.id === 'hist3_map') {
-        this.hasEscapeMap = true;
+      if (item.id === 'hist3_camp') {
         const gained = Math.min(2, this.maxStones - this.stones);
         this.stones += gained;
         this.stamina = this.maxStamina;
         this.staminaExhausted = false;
-        this.alertLevel = Math.max(0, this.alertLevel - 25);
-        chiptune.playSfx('checkpoint');
-        this.spawnSparkles(item.x + item.w / 2, item.y + 16, '#e8b964');
+        chiptune.playSfx('pickup_pamphlet');
+        this.spawnSparkles(item.x + item.w / 2, item.y + 16, '#e09f3e');
+        this.addCallout(
+          item.x + item.w / 2,
+          item.y - 20,
+          gained > 0 ? `Parte de carreros · +${gained} piedras` : 'Parte de carreros leído',
+          '#e09f3e'
+        );
         this.clearHeldInputs();
         this.callbacks.onTriggerDialogue([
           {
-            speaker: 'simon',
-            name: 'Simón Radowitzky',
-            role: 'Talleres del Presidio · Mapa clandestino',
-            text:
-              gained > 0
-                ? `Este plano marca a los celadores con llave y los tableros de los reflectores rumbo al Beagle. Aprovecho para recuperar el aliento, bajar la alerta y recoger ${gained} adoquín${gained === 1 ? '' : 'es'}.`
-                : 'Este plano marca a los celadores con llave y los tableros de los reflectores rumbo al Beagle. Recupero el aliento y sereno la alerta antes de continuar.',
+            speaker: 'narrator',
+            name: 'Campamento de Carreros · Ramal de Deseado',
+            role: '20 de diciembre de 1921',
+            text: 'Sobre la mesa de madera quedan las listas de carreros, peones de playa y los vales firmados por víveres y caballos en las estancias del norte santacruceño.',
           },
-        ]);
-      } else if (item.id === 'hist3_coat') {
-        this.hasWardenCoat = true;
-        this.warmth = Math.min(100, this.warmth + 30);
-        this.stamina = this.maxStamina;
-        this.staminaExhausted = false;
-        chiptune.playSfx('pickup_medkit');
-        this.spawnSparkles(item.x + item.w / 2, item.y + 16, '#8fb8de');
-        this.clearHeldInputs();
-        this.callbacks.onTriggerDialogue([
           {
-            speaker: 'simon',
-            name: 'Simón Radowitzky',
-            role: 'Depósito del Penal · Chaquetón de celador',
-            text: 'Con este chaquetón resisto mucho mejor la helada (-45% frío) y, si camino con calma sin correr, los guardias tardarán más en sospechar de mí.',
+            speaker: 'facon',
+            name: 'José «Facón Grande» Font',
+            role: 'Columna del Norte',
+            text: 'Si la columna de Soto viene replegándose desde el centro, nosotros sostenemos las vías entre Tehuelches y Jaramillo para proteger a nuestra gente.',
           },
         ]);
       } else if (item.id === 'hist2_convenio') {
@@ -4659,6 +6661,63 @@ export class GameEngine {
             name: 'Antonio Soto',
             role: 'Cruce de la Estepa · Octubre de 1921',
             text: 'Lo rasgaron y pegaron encima sus listas negras con los nombres de nuestros delegados. Nos empujaron a esta segunda huelga general en toda la meseta.',
+          },
+        ]);
+      } else if (item.id === 'hist4_bando') {
+        const gained = Math.min(2, this.maxStones - this.stones);
+        this.stones += gained;
+        this.stamina = Math.min(this.maxStamina, this.stamina + 20);
+        this.staminaExhausted = false;
+        chiptune.playSfx('pickup_pamphlet');
+        this.spawnSparkles(item.x + item.w / 2, item.y + 16, '#e09f3e');
+        this.addCallout(
+          item.x + item.w / 2,
+          item.y - 22,
+          gained > 0 ? `Bando leído · +${gained} piedras` : 'Bando militar leído',
+          '#e09f3e'
+        );
+        this.clearHeldInputs();
+        this.callbacks.onTriggerDialogue([
+          {
+            speaker: 'narrator',
+            name: 'Bando del 10° de Caballería · 7 de diciembre de 1921',
+            role: 'Galpones de Estancia La Anita',
+            text: 'La proclama oficial promete respetar la vida y otorgar garantías a todo trabajador que deponga las armas y se presente en la estancia.',
+          },
+          {
+            speaker: 'simon',
+            name: 'Antonio Soto',
+            role: 'Estancia La Anita',
+            text: 'Sin testigos ni garantías escritas, entregar las armas aquí es quedar a merced del ejército. Advirtamos a los compañeros antes de romper el cerco.',
+          },
+        ]);
+      } else if (item.id === 'hist4_sobreviviente') {
+        this.rescuedIds.add(item.id);
+        this.health = Math.min(this.maxHealth, this.health + 1);
+        this.stamina = Math.min(this.maxStamina, this.stamina + 25);
+        this.staminaExhausted = false;
+        chiptune.playSfx('checkpoint');
+        this.spawnSparkles(item.x + item.w / 2, item.y + 16, '#c82828');
+        this.addCallout(item.x + item.w / 2, item.y - 24, 'Testimonio recogido · +1 Salud', '#e09f3e');
+        this.clearHeldInputs();
+        this.callbacks.onTriggerDialogue([
+          {
+            speaker: 'compa',
+            name: 'Peón de los corrales',
+            role: 'Corrales exteriores · Estancia La Anita',
+            text: '¡Soto, no creas una palabra del bando! Creímos en su promesa, entregamos las armas y ni siquiera hubo un juicio: los están fusilando ahí mismo, en las zanjas.',
+          },
+          {
+            speaker: 'compa',
+            name: 'Peón de los corrales',
+            role: 'Corrales exteriores · Estancia La Anita',
+            text: 'Yo alcancé a arrastrarme hasta estas piedras. Escuchame bien: detrás del corral exterior, pasando el pircado de salida, quedaron caballos ensillados listos para ganar las montañas.',
+          },
+          {
+            speaker: 'simon',
+            name: 'Antonio Soto',
+            role: 'Estancia La Anita',
+            text: 'Quedate cubierto entre estas rocas hasta que se aleje la patrulla. Voy hacia el corral exterior; si consigo salir del cerco, no van a poder tapar lo que hicieron en La Anita.',
           },
         ]);
       } else {
@@ -4752,60 +6811,129 @@ export class GameEngine {
         2.1
       );
       this.emitHud();
-    } else if (item.kind === 'exit_door' || item.kind === 'escape_boat') {
-      if (this.act.id === 2 && item.id === 'exit2') {
-        const signed = this.getAct2EstanciasSigned();
-        if (signed < 3) {
-          chiptune.playSfx('locked');
-          this.addCallout(
-            item.x + item.w / 2,
-            item.y - 16,
-            `¡Faltan estancias por adherir (${signed}/3)!`,
-            '#e09f3e'
-          );
-          return;
-        }
+    } else if (item.kind === 'retreat_signal') {
+      if (this.act3RetreatSignaled) return;
+      const cx = item.x + item.w / 2;
+      if (!this.act3MgCleared) {
+        chiptune.playSfx('locked');
         this.addCallout(
-          item.x + item.w / 2,
-          item.y - 24,
-          '¡Columna reunida rumbo a Jaramillo!',
-          '#78b889'
+          cx,
+          item.y - 22,
+          '¡Silenciá primero la ametralladora del tren!',
+          '#e09f3e',
+          2.0
         );
+        return;
       }
-      if (this.act.id === 4 && item.kind === 'exit_door' && this.coalitionIds.size < 3) {
+      this.act3RetreatSignaled = true;
+      const startX = Math.max(2640, this.camX - 45);
+      const coats = ['#4f3f31', '#5a4938', '#42352a'];
+      // El compañero que esperaba junto a los coirones se levanta primero rumbo al cañadón
+      this.act3RetreatRunners.push({
+        x: cx,
+        y: 600,
+        coverX: 5892,
+        dir: 1,
+        phase: 0.4,
+        coat: coats[0],
+        crouchedInCover: false,
+      });
+      for (let i = 1; i < 3; i++) {
+        this.act3RetreatRunners.push({
+          x: startX - (i - 1) * 44,
+          y: 600,
+          coverX: 5892 + i * 24,
+          dir: 1,
+          phase: i * 1.1,
+          coat: coats[i],
+          crouchedInCover: false,
+        });
+      }
+      this.stamina = Math.min(this.maxStamina, this.stamina + 20);
+      this.staminaExhausted = false;
+      chiptune.playSfx('rally');
+      this.spawnSparkles(cx, item.y + 16, '#78b889');
+      this.addCallout(
+        cx,
+        item.y - 26,
+        '¡Vía despejada! Los carreros cruzan hacia el cañadón',
+        '#78b889',
+        2.6
+      );
+      this.emitHud();
+    } else if (item.kind === 'exit_door' || item.kind === 'escape_boat') {
+      this.completeExitInteraction(item);
+    }
+  }
+
+  private completeExitInteraction(item: Interactable): void {
+    if (this.ended) return;
+    if (this.act.id === 2 && item.id === 'exit2') {
+      const signed = this.getAct2EstanciasSigned();
+      if (signed < 3) {
         chiptune.playSfx('locked');
         this.addCallout(
           item.x + item.w / 2,
           item.y - 16,
-          `¡Reúne primero las 3 adhesiones (${this.coalitionIds.size}/3)!`,
+          `¡Faltan estancias por adherir (${signed}/3)!`,
           '#e09f3e'
         );
         return;
       }
-      this.shakeTimer = 0;
-      this.shakePower = 0;
-      this.hitstopTimer = 0;
-      this.ended = true;
-      chiptune.playSfx('victory');
-      const estanciaWorkers = this.act.id === 2 ? this.getAct2EstanciasSigned() * 4 : 0;
-      const ralliedCount = this.allies.filter((a) => a.rallied).length + estanciaWorkers;
-      this.callbacks.onActComplete({
-        actId: this.act.id,
-        elapsedSeconds: Math.round(this.elapsedSeconds),
-        rescuedCount:
-          this.act.id === 2
-            ? this.getAct2EstanciasSigned()
-            : this.act.id === 4
-              ? this.coalitionIds.size
-              : this.rescuedIds.size,
-        ralliedCount,
-        checkpointsUsed: this.checkpointsUsed,
-        wasDetected: this.wasDetected,
-        damageTaken: this.damageTaken,
-        difficulty: this.difficulty.id,
-        dilemmaOutcome: this.chosenDilemmaOutcome,
-      });
+      this.addCallout(
+        item.x + item.w / 2,
+        item.y - 24,
+        '¡Columna reunida rumbo a Jaramillo!',
+        '#78b889'
+      );
     }
+    if (this.act.id === 4 && item.id === 'exit4_hito') {
+      this.facing = -1;
+    }
+    if (this.act.id === 5 && item.id === 'exit5_comision') {
+      if (!this.act5BriefingDone || this.act5Wave < 4 || this.act5CommissionProgress < 0.85) {
+        chiptune.playSfx('locked');
+        this.addCallout(
+          item.x + item.w / 2,
+          item.y - 20,
+          'Resiste primero las 3 tandas frente a La Catalana',
+          '#e09f3e',
+          2.0
+        );
+        return;
+      }
+    }
+    if (this.act.id === 6 && item.id === 'act6_fitzroy_target' && this.act6Phase === 'approach') {
+      this.tryThrowAct6Bomb();
+      return;
+    }
+    this.shakeTimer = 0;
+    this.shakePower = 0;
+    this.hitstopTimer = 0;
+    this.ended = true;
+    chiptune.playSfx('victory');
+    const estanciaWorkers = this.act.id === 2 ? this.getAct2EstanciasSigned() * 4 : 0;
+    const ralliedCount = this.allies.filter((a) => a.rallied).length + estanciaWorkers;
+    this.callbacks.onActComplete({
+      actId: this.act.id,
+      elapsedSeconds: Math.round(this.elapsedSeconds),
+      rescuedCount:
+        this.act.id === 5
+          ? this.getAct5RalliedCount()
+          : this.act.id === 2
+            ? this.getAct2EstanciasSigned()
+            : this.act.id === 3
+              ? this.act3RetreatSignaled
+                ? 1
+                : 0
+              : this.rescuedIds.size,
+      ralliedCount,
+      checkpointsUsed: this.checkpointsUsed,
+      wasDetected: this.wasDetected,
+      damageTaken: this.damageTaken,
+      difficulty: this.difficulty.id,
+      dilemmaOutcome: this.chosenDilemmaOutcome,
+    });
   }
 
   private damagePlayer(amount: number, sourceX: number): void {
@@ -4868,8 +6996,36 @@ export class GameEngine {
         life: 0.32,
         maxLife: 0.32,
         size: 3,
-        color: this.act.id === 3 ? '#bfd3e6' : '#a8967d',
+        color: '#a8967d',
         gravity: 30,
+      });
+    }
+  }
+
+  private spawnWaterSplash(
+    x: number,
+    y: number,
+    count: number,
+    mode: 'water' | 'gravel' = 'water'
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const isPebble = mode === 'gravel' ? i % 3 !== 1 : i % 4 === 0;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 20,
+        y: y - 2,
+        vx: (Math.random() - 0.5) * 115,
+        vy: (mode === 'gravel' ? -45 : -55) - Math.random() * 78,
+        life: 0.32 + Math.random() * 0.14,
+        maxLife: 0.46,
+        size: isPebble ? 2.4 + Math.random() * 0.8 : 2.2 + Math.random() * 1.4,
+        color: isPebble
+          ? i % 2 === 0
+            ? '#6a6055'
+            : '#52493f'
+          : i % 2 === 0
+            ? '#a8d1e6'
+            : '#d8ecf7',
+        gravity: 360,
       });
     }
   }
@@ -4927,9 +7083,7 @@ export class GameEngine {
                 : '#e09f3e'
               : isSpark
                 ? '#f3c169'
-                : this.act.id === 3
-                  ? '#9db3c9'
-                  : '#9c8b78',
+                : '#9c8b78',
         glowColor: isSpark ? '#fff9e6' : undefined,
         gravity: isSpark ? 540 : 620,
         drag: isSpark ? 2.2 : 1.1,
@@ -4959,8 +7113,8 @@ export class GameEngine {
   }
 
   private updateParticles(dt: number): void {
-    // Emit subtle ambient rising embers from nearby Act I, Act II & Act III braziers
-    if (this.act.id === 3 || this.act.id === 1 || this.act.id === 2) {
+    // Emit subtle ambient rising embers from nearby Patagonian braziers
+    if (this.act.id === 1 || this.act.id === 2 || this.act.id === 3 || this.act.id === 4) {
       for (const inter of this.interactables) {
         if (inter.kind !== 'brazier') continue;
         if (Math.abs(inter.x - (this.camX + 640)) < 900 && Math.random() < 7.5 * dt) {
@@ -5000,13 +7154,6 @@ export class GameEngine {
         this.callouts.splice(i, 1);
       }
     }
-  }
-
-  private getAct3WindMetrics(): { galeFactor: number; gustWave: number } {
-    const gustWave = Math.max(0, Math.sin(this.worldTime * 0.44 + 0.4));
-    const galeFactor =
-      0.72 + 0.62 * gustWave + 0.22 * Math.sin(this.worldTime * 1.55);
-    return { galeFactor, gustWave };
   }
 
   private isAct1TelegraphCut(): boolean {
@@ -5387,9 +7534,10 @@ export class GameEngine {
     const act1Breeze =
       isPatagoniaWindAct
         ? this.windDir * (28 + 14 * Math.sin(this.worldTime * 0.5) + this.windStrength * 290)
-        : -26 - 18 * Math.sin(this.worldTime * 0.45);
-    const { galeFactor } =
-      this.act.id === 3 ? this.getAct3WindMetrics() : { galeFactor: 1 };
+        : this.act.id === 3 || this.act.id === 4
+          ? -54 - 20 * Math.sin(this.worldTime * 0.65)
+          : -26 - 18 * Math.sin(this.worldTime * 0.45);
+    const galeFactor = 1;
 
     for (const p of this.weatherParticles) {
       // Parallax offset when camera follows the player
@@ -5538,23 +7686,72 @@ export class GameEngine {
           'Estancias adheridas y vales firmados: 3/3 · Reúne la columna rumbo a Estación Jaramillo [E]';
       }
     } else if (this.act.id === 3) {
-      const alertPrefix = this.prisonAlertActive ? '¡Fuga descubierta! ' : '';
-      const openGates = this.gates.filter((g) => g.open).length;
-      if (openGates < 3) {
-        if (!this.hasEscapeMap) {
-          objectiveText = `${alertPrefix}Halla el mapa clandestino en los talleres para ubicar llaves y tableros · Portones: ${openGates}/3`;
-        } else {
-          const gearNote = this.hasWardenCoat ? ' · Disfraz activo al caminar' : ' · Mapa activo';
-          objectiveText = `${alertPrefix}Llaves: ${this.collectedKeys.size}/3 · Portones: ${openGates}/3${gearNote}`;
-        }
+      if (this.px < 2500) {
+        objectiveText = 'Campamento de Carreros · Reagrupa a los peones [E] y avanza hacia Estación Tehuelches';
+      } else if (this.px < 5600) {
+        objectiveText = !this.act3RevolverPickedUp
+          ? 'Estación Tehuelches · Avanza para recibir el revólver y cubrite de la ametralladora [S]'
+          : !this.act3MgCleared
+            ? 'Estación Tehuelches · Silencia la ametralladora del tren (revólver o flanqueo por los techos)'
+            : !this.act3RetreatSignaled
+              ? '¡Ametralladora silenciada! Da la señal de repliegue [E] hacia el cañadón'
+              : '¡Vía despejada! Cruza con los carreros hacia el cañadón';
+      } else if (this.px < 7800) {
+        objectiveText = 'Repliegue al Cañadón · Avanza a pie cubriéndote entre rocas y coirones hacia Jaramillo';
       } else {
-        objectiveText = `${alertPrefix}Desciende al Canal Beagle y aborda el bote de Apolinario`;
+        objectiveText = 'Andén de Estación Jaramillo · Llega a la estación para parlamentar [E]';
       }
     } else if (this.act.id === 4) {
-      if (this.coalitionIds.size < 3) {
-        objectiveText = `Reúne las 3 adhesiones por el indulto (${this.coalitionIds.size}/3 · FORA, PS y PC)`;
+      if (this.px < 2300) {
+        objectiveText = 'Estancia La Anita · Lee el bando militar [E] y resuelve la asamblea';
+      } else if (this.px < 4400) {
+        objectiveText = this.rescuedIds.has('hist4_sobreviviente')
+          ? 'Corrales Exteriores · Avanza detrás del corral exterior donde esperan los caballos [E]'
+          : 'Corrales Exteriores · Atraviesa el cerco militar y habla con el sobreviviente [E]';
+      } else if (this.px < 12200) {
+        objectiveText = 'Precordillera · Salta las zanjas [Espacio], bajá al trote en los vados y deja atrás al 10°';
       } else {
-        objectiveText = '¡Frente solidario reunido (3/3)! Entrega el petitorio en Plaza de Mayo';
+        objectiveText = 'Retén Fronterizo · Desmontá [E], abre la barrera a pie y cruza el Hito hacia Chile [E]';
+      }
+    } else if (this.act.id === 5) {
+      if (!this.act5BriefingDone) {
+        if (this.px < 1340) {
+          objectiveText = 'Puerto San Julián · Llega con sigilo al zaguán de La Catalana';
+        } else {
+          objectiveText = 'Patio de La Catalana · Acércate a Paulina Rovira en el zaguán';
+        }
+      } else if (this.act5Wave >= 1 && this.act5Wave <= 3) {
+        const barMax = this.getAct5BarricadeMaxHp();
+        const modeInfo =
+          this.act5DefenseMode === 'barricade'
+            ? this.act5BarricadeHp > 0
+              ? ` · Tranca ${this.act5BarricadeHp}/${barMax}`
+              : ' · Tranca caída'
+            : ' · Línea firme';
+        objectiveText = `Resiste frente a La Catalana · Tanda ${this.act5Wave}/3${modeInfo}${
+          this.act5Breaches > 0 ? ` · Portón ${this.act5Breaches}/3` : ''
+        }`;
+      } else {
+        objectiveText = 'Frente de La Catalana · Llega la comisión policial armada';
+      }
+    } else if (this.act.id === 6) {
+      if (this.px < 1980) {
+        objectiveText =
+          'Calles de Pacífico · Oculta el paquete de las paradas policiales rumbo a Fitz Roy';
+      } else if (this.act6Phase === 'approach') {
+        if (this.act6VarelaX >= 3040) {
+          objectiveText = this.isAct6GirlInDangerZone()
+            ? '¡Varela llega a Av. Santa Fe! Esperá a la niña y actúa rápido'
+            : '¡Varela se acerca a Santa Fe! Lanza el paquete ya [E / Q]';
+        } else {
+          objectiveText = this.isAct6GirlInDangerZone()
+            ? 'Fitz Roy 2461 · ¡Esperá! Hay una niña en la vereda antes de lanzar'
+            : 'Fitz Roy 2461 · Vereda despejada: lanza el paquete sobre Varela [E / Q]';
+        }
+      } else if (this.act6Phase === 'after_blast') {
+        objectiveText = `¡Estallido en Fitz Roy! Remata con el Colt (${this.bulletsLeft} balas) · Agente en ${Math.max(1, Math.ceil(this.act6SprintTimer))}s`;
+      } else {
+        objectiveText = 'Fitz Roy 2461 · El agente de la esquina llega para la detención';
       }
     }
 
@@ -5579,9 +7776,9 @@ export class GameEngine {
       defeatedGuards: this.defeatedGuards,
       warmth: Math.round(this.warmth),
       hasWarmth: Boolean(this.act.hasWarmthMechanic),
-      stamina: Math.round(this.stamina),
-      maxStamina: this.maxStamina,
-      staminaExhausted: this.staminaExhausted,
+      stamina: Math.round(this.horse?.mounted ? this.horseStamina : this.stamina),
+      maxStamina: this.horse?.mounted ? this.horseMaxStamina : this.maxStamina,
+      staminaExhausted: this.horse?.mounted ? this.horseExhausted : this.staminaExhausted,
       paceMode: this.paceMode,
       stealthState: this.stealthState,
       alertLevel: Math.round(this.alertLevel),
@@ -5599,19 +7796,23 @@ export class GameEngine {
       pamphletsCollectedInAct: this.act.pamphlets.filter((p) => this.collectedPamphlets.has(p.id)).length,
       pamphletsTotalInAct: this.act.pamphlets.length,
       keysHeld: this.collectedKeys.size,
-      keysTotal: this.act.id === 3 ? 3 : 0,
+      keysTotal: 0,
       ammoKind: this.act.ammoVariant ?? 'stone',
-      coalitionCount: this.coalitionIds.size,
-      coalitionTotal: this.act.id === 4 ? 3 : 0,
+      coalitionCount: 0,
+      coalitionTotal: 0,
       nearbyGuardInMelee,
       windPhase: this.act.id === 1 || this.act.id === 2 ? this.windPhase : 'calm',
       windDir: this.act.id === 1 || this.act.id === 2 ? this.windDir : -1,
       isMounted: Boolean(this.horse?.mounted),
       canWhistleHorse:
-        this.act.id === 2 &&
         Boolean(this.horse) &&
         !this.horse!.mounted &&
+        (this.act.id === 2 || (this.act.id === 4 && this.px + PLAYER_W / 2 >= 4250)) &&
         Math.abs(this.px + PLAYER_W / 2 - this.horse!.x) > 95,
+      bullets: this.bulletsLeft,
+      maxBullets: this.maxBullets,
+      act3MgCleared: this.act3MgCleared,
+      act3RetreatSignaled: this.act3RetreatSignaled,
     });
   }
 
@@ -5867,8 +8068,11 @@ export class GameEngine {
     ctx.save();
     ctx.translate(-this.camX + sx, offsetY + sy);
 
+    this.renderAct4BackgroundEscort(ctx);
     this.renderShadows(ctx);
     this.renderAct1StrikeAtmosphere(ctx);
+    this.renderAct5LaCatalana(ctx);
+    this.renderAct6FitzRoy(ctx);
     this.renderCheckpoints(ctx);
     this.renderPlatforms(ctx);
     this.renderHazards(ctx);
@@ -5881,7 +8085,9 @@ export class GameEngine {
     this.renderCivilians(ctx);
     this.renderAllies(ctx);
     this.renderGuards(ctx);
+    this.renderAct3MachineGunPost(ctx);
     this.renderCavalry(ctx);
+    this.renderMountedPatrols(ctx);
     this.renderLigaCar(ctx);
     if (this.horse && !this.horse.mounted) {
       this.renderHorseEntity(ctx, false);
@@ -5891,9 +8097,11 @@ export class GameEngine {
     this.renderAimTrajectory(ctx);
     this.renderThrownStones(ctx);
     this.renderBombProjectile(ctx);
+    this.renderTrainBurstTelegraph(ctx);
     this.renderBullets(ctx);
     this.renderParticles(ctx);
     this.renderSearchlights(ctx);
+    this.renderAct4DitchGuardBubble(ctx);
     this.renderCallouts(ctx);
 
     ctx.restore();
@@ -5913,10 +8121,42 @@ export class GameEngine {
 
     if (this.backdropLoaded && this.backdropImg) {
       const img = this.backdropImg;
-      const aspect = img.width / img.height;
+      // En Acto III y Acto Extra I recortamos los márgenes claros externos de las láminas
+      const sx =
+        this.act.id === 3
+          ? Math.round(img.width * 0.05)
+          : this.act.id === 5
+            ? Math.round(img.width * 0.015)
+            : 0;
+      const sy =
+        this.act.id === 3
+          ? Math.round(img.height * 0.055)
+          : this.act.id === 5
+            ? Math.round(img.height * 0.195)
+            : 0;
+      const sw =
+        this.act.id === 3
+          ? Math.round(img.width * 0.90)
+          : this.act.id === 5
+            ? Math.round(img.width * 0.97)
+            : img.width;
+      const sh =
+        this.act.id === 3
+          ? Math.round(img.height * 0.89)
+          : this.act.id === 5
+            ? Math.round(img.height * 0.59)
+            : img.height;
+      const aspect = sw / sh;
 
       ctx.save();
-      if (this.act.id === 1 || this.act.id === 2) {
+      if (
+        this.act.id === 1 ||
+        this.act.id === 2 ||
+        this.act.id === 3 ||
+        this.act.id === 4 ||
+        this.act.id === 5 ||
+        this.act.id === 6
+      ) {
         // Paneo panorámico continuo sin espejo duro para que nubes y horizonte no se vean simétricos
         const minW = Math.max(viewW * 1.24, LOGICAL_HEIGHT * aspect * 1.22);
         const drawW = minW;
@@ -5926,7 +8166,7 @@ export class GameEngine {
         const progress = Math.max(0, Math.min(1, this.camX / maxCam));
         const panX = -(drawW - viewW) * progress;
         ctx.globalAlpha = 0.88;
-        ctx.drawImage(img, panX, drawY, drawW, drawH);
+        ctx.drawImage(img, sx, sy, sw, sh, panX, drawY, drawW, drawH);
       } else {
         const drawH = LOGICAL_HEIGHT;
         const drawW = drawH * aspect;
@@ -5967,6 +8207,26 @@ export class GameEngine {
         scrim.addColorStop(0, 'rgba(24, 28, 34, 0.14)');
         scrim.addColorStop(0.65, 'rgba(26, 22, 16, 0.08)');
         scrim.addColorStop(1, 'rgba(22, 18, 14, 0.30)');
+      } else if (this.act.id === 3) {
+        // Cielo gris-ocre de diciembre sobre las vías de Tehuelches y Jaramillo (1921)
+        scrim.addColorStop(0, 'rgba(22, 26, 30, 0.16)');
+        scrim.addColorStop(0.65, 'rgba(24, 20, 16, 0.10)');
+        scrim.addColorStop(1, 'rgba(22, 18, 14, 0.32)');
+      } else if (this.act.id === 4) {
+        // Aire frío cordillerano y cielo austral sobre Lago Argentino y los Andes (diciembre de 1921)
+        scrim.addColorStop(0, 'rgba(16, 24, 34, 0.16)');
+        scrim.addColorStop(0.65, 'rgba(22, 24, 28, 0.10)');
+        scrim.addColorStop(1, 'rgba(18, 20, 24, 0.30)');
+      } else if (this.act.id === 5) {
+        // Atardecer frío en Puerto San Julián (17 de febrero de 1922)
+        scrim.addColorStop(0, 'rgba(16, 20, 28, 0.20)');
+        scrim.addColorStop(0.65, 'rgba(20, 18, 16, 0.12)');
+        scrim.addColorStop(1, 'rgba(16, 14, 12, 0.34)');
+      } else if (this.act.id === 6) {
+        // Mañana de enero en Palermo, Buenos Aires (27 de enero de 1923)
+        scrim.addColorStop(0, 'rgba(34, 28, 20, 0.12)');
+        scrim.addColorStop(0.65, 'rgba(30, 24, 18, 0.06)');
+        scrim.addColorStop(1, 'rgba(22, 18, 14, 0.26)');
       } else {
         scrim.addColorStop(0, 'rgba(14, 12, 11, 0.36)');
         scrim.addColorStop(0.65, 'rgba(14, 12, 11, 0.22)');
@@ -5976,10 +8236,853 @@ export class GameEngine {
       ctx.fillRect(0, offsetY, viewW, LOGICAL_HEIGHT);
     }
 
-    if (viewH > offsetY + 600) {
+    const groundFillStart = this.act.id === 4 ? offsetY + 634 : offsetY + 600;
+    if (viewH > groundFillStart) {
       ctx.fillStyle = this.act.palette.ground;
-      ctx.fillRect(0, offsetY + 600, viewW, viewH - (offsetY + 600));
+      ctx.fillRect(0, groundFillStart, viewW, viewH - groundFillStart);
     }
+  }
+
+  private renderAct5LaCatalana(ctx: CanvasRenderingContext2D): void {
+    if (this.act.id !== 5) return;
+    const viewW = this.getViewWidth();
+    if (this.camX + viewW < 1300 || this.camX > 2200) return;
+
+    ctx.save();
+    const groundY = 600;
+    const ink = '#120e0b';
+
+    // Fachada principal amplia de La Catalana (x: 1365 .. 1835, 470 px) + galería y patio hasta 2120 (~755 px totales)
+    const bx = 1365;
+    const bw = 470;
+    const wallH = 142;
+    const wallTop = groundY - wallH;
+    const cx = bx + bw / 2; // 1600 (centro del zaguán principal)
+    const peakY = wallTop - 44;
+
+    // Sombra de contacto sobre la vereda de ripio
+    ctx.fillStyle = 'rgba(12, 10, 8, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(1742, groundY - 1, 390, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chimenea de ladrillo oscuro sobre el faldón izquierdo
+    ctx.fillStyle = '#362724';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(bx + 54, peakY - 12, 22, 42);
+    ctx.strokeRect(bx + 54, peakY - 12, 22, 42);
+    ctx.fillStyle = '#281d1a';
+    ctx.fillRect(bx + 51, peakY - 16, 28, 5);
+    ctx.strokeRect(bx + 51, peakY - 16, 28, 5);
+
+    // Fachada de madera pintada y chapa acanalada de La Catalana
+    const wallGrad = ctx.createLinearGradient(0, wallTop, 0, groundY);
+    wallGrad.addColorStop(0, '#4c3636');
+    wallGrad.addColorStop(0.55, '#3a292a');
+    wallGrad.addColorStop(1, '#281c1d');
+    ctx.fillStyle = wallGrad;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(bx, groundY);
+    ctx.lineTo(bx, wallTop);
+    ctx.lineTo(cx, peakY);
+    ctx.lineTo(bx + bw, wallTop);
+    ctx.lineTo(bx + bw, groundY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Listones horizontales de madera
+    ctx.strokeStyle = 'rgba(18, 12, 12, 0.42)';
+    ctx.lineWidth = 1;
+    for (let ly = wallTop + 14; ly < groundY - 10; ly += 13) {
+      ctx.beginPath();
+      ctx.moveTo(bx + 2, ly);
+      ctx.lineTo(bx + bw - 2, ly);
+      ctx.stroke();
+    }
+
+    // Zócalo inferior de tablones oscuros
+    ctx.fillStyle = '#241a18';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(bx - 3, groundY - 14, bw + 6, 14);
+    ctx.strokeRect(bx - 3, groundY - 14, bw + 6, 14);
+
+    // Techo a dos aguas de chapa acanalada patagónica
+    ctx.fillStyle = '#333b42';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(bx - 16, wallTop + 5);
+    ctx.lineTo(cx, peakY - 9);
+    ctx.lineTo(bx + bw + 16, wallTop + 5);
+    ctx.lineTo(bx + bw + 11, wallTop + 12);
+    ctx.lineTo(cx, peakY);
+    ctx.lineTo(bx - 11, wallTop + 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ventanas laterales repartidas con postigos y luz cálida
+    for (const wx of [bx + 36, bx + 112, bx + bw - 154, bx + bw - 78]) {
+      const wy = groundY - 96;
+      ctx.fillStyle = '#221714';
+      ctx.fillRect(wx, wy, 44, 38);
+      const wg = ctx.createRadialGradient(wx + 22, wy + 19, 2, wx + 22, wy + 19, 28);
+      wg.addColorStop(0, 'rgba(232, 168, 72, 0.65)');
+      wg.addColorStop(1, 'rgba(140, 62, 38, 0.16)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx + 2, wy + 2, 40, 34);
+      ctx.strokeStyle = '#523b2c';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(wx + 22, wy);
+      ctx.lineTo(wx + 22, wy + 38);
+      ctx.moveTo(wx, wy + 19);
+      ctx.lineTo(wx + 44, wy + 19);
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(wx, wy, 44, 38);
+      // Postigos abiertos
+      ctx.fillStyle = '#362620';
+      ctx.fillRect(wx - 7, wy, 7, 38);
+      ctx.strokeRect(wx - 7, wy, 7, 38);
+      ctx.fillRect(wx + 44, wy, 7, 38);
+      ctx.strokeRect(wx + 44, wy, 7, 38);
+    }
+
+    // Zaguán principal amplio al centro (x: 1560 .. 1640) con hojas rebatidas
+    const doorW = 80;
+    const doorH = 96;
+    const doorX = cx - doorW / 2;
+    const doorY = groundY - doorH;
+    ctx.fillStyle = '#1b1210';
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    const doorGlow = ctx.createRadialGradient(cx, doorY + 32, 4, cx, doorY + 46, 68);
+    doorGlow.addColorStop(0, 'rgba(232, 162, 72, 0.5)');
+    doorGlow.addColorStop(1, 'rgba(28, 18, 16, 0)');
+    ctx.fillStyle = doorGlow;
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(doorX, doorY, doorW, doorH);
+
+    // Hojas de puerta de madera abiertas a ambos lados
+    ctx.fillStyle = '#473024';
+    ctx.fillRect(doorX - 18, doorY + 2, 18, doorH - 2);
+    ctx.strokeRect(doorX - 18, doorY + 2, 18, doorH - 2);
+    ctx.fillRect(doorX + doorW, doorY + 2, 18, doorH - 2);
+    ctx.strokeRect(doorX + doorW, doorY + 2, 18, doorH - 2);
+
+    // Faroles sobrios de vidrio rojizo/ámbar en el umbral del zaguán
+    for (const lx of [doorX - 11, doorX + doorW + 11]) {
+      const ly = doorY + 14;
+      const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 28);
+      lg.addColorStop(0, 'rgba(224, 96, 58, 0.65)');
+      lg.addColorStop(1, 'rgba(224, 96, 58, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1b1513';
+      ctx.fillRect(lx - 3.5, ly - 5, 7, 11);
+      ctx.fillStyle = '#df603a';
+      ctx.fillRect(lx - 2, ly - 3, 4, 7);
+    }
+
+    // Cartel amplio en el dintel: "LA CATALANA"
+    ctx.fillStyle = '#1d1512';
+    ctx.strokeStyle = '#e09f3e';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(cx - 82, wallTop + 6, 164, 25, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f3ece2';
+    ctx.font = '700 12.5px "Fraunces", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LA CATALANA', cx, wallTop + 23);
+
+    // Galería lateral de madera (x: 1656 .. 1852) con alero de chapa, postes y farol de patio
+    const galX = 1656;
+    const galW = 196;
+    const galRoofY = groundY - 116;
+    ctx.fillStyle = '#333b42';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(galX - 4, galRoofY - 10);
+    ctx.lineTo(galX + galW + 10, galRoofY + 6);
+    ctx.lineTo(galX + galW + 6, galRoofY + 13);
+    ctx.lineTo(galX - 4, galRoofY - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Postes de madera de la galería y baranda baja
+    for (const gpx of [galX + 10, galX + 98, galX + galW - 10]) {
+      ctx.fillStyle = '#473324';
+      ctx.fillRect(gpx - 3.5, galRoofY + 4, 7, groundY - (galRoofY + 4));
+      ctx.strokeRect(gpx - 3.5, galRoofY + 4, 7, groundY - (galRoofY + 4));
+    }
+    const galLanternX = galX + galW - 22;
+    const galLanternY = galRoofY + 20;
+    const galGlow = ctx.createRadialGradient(galLanternX, galLanternY, 2, galLanternX, galLanternY, 32);
+    galGlow.addColorStop(0, 'rgba(232, 168, 72, 0.56)');
+    galGlow.addColorStop(1, 'rgba(232, 168, 72, 0)');
+    ctx.fillStyle = galGlow;
+    ctx.beginPath();
+    ctx.arc(galLanternX, galLanternY, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd584';
+    ctx.fillRect(galLanternX - 2, galLanternY - 3, 4, 6);
+
+    // Verja y patio delantero amplio hasta el portón abierto (x: 1835 .. 2120)
+    const fenceStart = bx + bw;
+    const fenceEnd = 2075;
+    ctx.fillStyle = '#3d2c20';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    ctx.fillRect(fenceStart, groundY - 46, fenceEnd - fenceStart, 5);
+    ctx.strokeRect(fenceStart, groundY - 46, fenceEnd - fenceStart, 5);
+    ctx.fillRect(fenceStart, groundY - 25, fenceEnd - fenceStart, 5);
+    ctx.strokeRect(fenceStart, groundY - 25, fenceEnd - fenceStart, 5);
+    for (let px = fenceStart + 16; px <= fenceEnd; px += 46) {
+      ctx.fillStyle = '#332419';
+      ctx.fillRect(px - 3, groundY - 54, 6, 54);
+      ctx.strokeRect(px - 3, groundY - 54, 6, 54);
+    }
+
+    // Pilares del portón abierto de La Catalana (x: 2075 y 2118) + farol del portón
+    for (const postX of [2075, 2118]) {
+      ctx.fillStyle = '#36261a';
+      ctx.fillRect(postX - 5, groundY - 78, 10, 78);
+      ctx.strokeRect(postX - 5, groundY - 78, 10, 78);
+      ctx.fillStyle = '#251a12';
+      ctx.fillRect(postX - 7, groundY - 83, 14, 6);
+      ctx.strokeRect(postX - 7, groundY - 83, 14, 6);
+    }
+    const gateGlow = ctx.createRadialGradient(2118, groundY - 90, 2, 2118, groundY - 90, 36);
+    gateGlow.addColorStop(0, 'rgba(232, 168, 72, 0.58)');
+    gateGlow.addColorStop(1, 'rgba(232, 168, 72, 0)');
+    ctx.fillStyle = gateGlow;
+    ctx.beginPath();
+    ctx.arc(2118, groundY - 90, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1b1513';
+    ctx.fillRect(2115, groundY - 95, 6, 10);
+    ctx.fillStyle = '#e8a848';
+    ctx.fillRect(2116.5, groundY - 93, 3, 6);
+
+    // Banco de madera y barril de agua en el patio delantero
+    ctx.fillStyle = '#4b3424';
+    ctx.fillRect(1862, groundY - 22, 58, 6);
+    ctx.strokeRect(1862, groundY - 22, 58, 6);
+    ctx.fillRect(1868, groundY - 16, 6, 16);
+    ctx.strokeRect(1868, groundY - 16, 6, 16);
+    ctx.fillRect(1908, groundY - 16, 6, 16);
+    ctx.strokeRect(1908, groundY - 16, 6, 16);
+
+    ctx.fillStyle = '#443225';
+    ctx.beginPath();
+    ctx.roundRect(1648, groundY - 32, 24, 32, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#1e2124';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(1649, groundY - 23);
+    ctx.lineTo(1671, groundY - 23);
+    ctx.moveTo(1649, groundY - 11);
+    ctx.lineTo(1671, groundY - 11);
+    ctx.stroke();
+
+    // Paulina Rovira junto al zaguán de La Catalana
+    const paulinaPose = this.computePose({
+      mode: 'idle',
+      phase: this.worldTime * 2.0,
+    });
+    this.drawRotoscopedHuman(ctx, 1584, groundY, 1, paulinaPose, {
+      coat: '#34262b',
+      coatHighlight: '#503b42',
+      trousers: '#1a1316',
+      hat: '#1f1816',
+      hatStyle: 'none',
+      hairBun: true,
+      longSkirt: true,
+      scarf: '#965d38',
+      rimColor: this.act5BriefingDone ? '#9c8a78' : '#e09f3e',
+    });
+    if (!this.act5BriefingDone) {
+      this.drawFloatingBeacon(ctx, 1584, groundY - 72, '#e09f3e');
+    }
+
+    // Tranca de mesa y tablones en el umbral del portón (solo cuando se elige Opción 1)
+    if (this.act5BriefingDone && this.act5DefenseMode === 'barricade') {
+      if (this.act5BarricadeHp > 0) {
+        const barMax = this.getAct5BarricadeMaxHp();
+        const flash = this.act5BarricadeFlash > 0.1;
+        const dmgRatio = 1 - this.act5BarricadeHp / barMax;
+        ctx.fillStyle = flash ? '#9c7852' : '#583d28';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        // Mesa volcada apoyada entre pilares del portón (2075..2118)
+        ctx.fillRect(2074, groundY - 46, 46, 10);
+        ctx.strokeRect(2074, groundY - 46, 46, 10);
+        ctx.fillStyle = '#432e1e';
+        ctx.fillRect(2078, groundY - 36, 7, 36);
+        ctx.strokeRect(2078, groundY - 36, 7, 36);
+        ctx.fillRect(2109, groundY - 36, 7, 36);
+        ctx.strokeRect(2109, groundY - 36, 7, 36);
+        // Tablones cruzados
+        ctx.save();
+        ctx.translate(2097, groundY - 26);
+        ctx.rotate(-0.28);
+        ctx.fillStyle = flash ? '#ad875d' : '#6c4b32';
+        ctx.fillRect(-23, -4.5, 46, 9);
+        ctx.strokeRect(-23, -4.5, 46, 9);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(2097, groundY - 22);
+        ctx.rotate(0.24);
+        ctx.fillStyle = flash ? '#9c7852' : '#5b3e29';
+        ctx.fillRect(-22, -4, 44, 8);
+        ctx.strokeRect(-22, -4, 44, 8);
+        ctx.restore();
+        if (dmgRatio > 0.35) {
+          ctx.strokeStyle = '#1b120d';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(2086, groundY - 46);
+          ctx.lineTo(2094, groundY - 38);
+          ctx.lineTo(2089, groundY - 24);
+          ctx.stroke();
+        }
+        // Barra compacta de resistencia de la tranca
+        const ratio = Math.max(0, Math.min(1, this.act5BarricadeHp / barMax));
+        ctx.fillStyle = 'rgba(16, 12, 10, 0.85)';
+        ctx.fillRect(2076, groundY - 62, 42, 6);
+        ctx.fillStyle = ratio > 0.5 ? '#c89b54' : ratio > 0.25 ? '#e07a3e' : '#d63e3e';
+        ctx.fillRect(2077, groundY - 61, Math.round(40 * ratio), 4);
+      } else {
+        // Maderas partidas tras ceder la tranca
+        ctx.fillStyle = '#473020';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(2074, groundY - 6, 19, 6);
+        ctx.strokeRect(2074, groundY - 6, 19, 6);
+        ctx.fillRect(2098, groundY - 5, 22, 5);
+        ctx.strokeRect(2098, groundY - 5, 22, 5);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private drawPalermoTree(
+    ctx: CanvasRenderingContext2D,
+    centerX: number,
+    groundY: number,
+    scale = 1
+  ): void {
+    const ink = '#120e0b';
+    ctx.save();
+    ctx.translate(centerX, groundY);
+    ctx.scale(scale, scale);
+
+    // Sombra de contacto y cazuela empedrada de vereda porteña
+    ctx.fillStyle = 'rgba(14, 11, 9, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 34, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3c342d';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(-20, -5, 40, 5);
+    ctx.strokeRect(-20, -5, 40, 5);
+
+    // Tronco nudoso de tipa porteña con horqueta alta
+    ctx.fillStyle = '#473628';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(-12, -3);
+    ctx.quadraticCurveTo(-8, -44, -7, -96);
+    ctx.lineTo(-22, -138);
+    ctx.lineTo(-14, -142);
+    ctx.lineTo(-1, -110);
+    ctx.lineTo(15, -144);
+    ctx.lineTo(23, -139);
+    ctx.lineTo(8, -96);
+    ctx.quadraticCurveTo(9, -44, 13, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Relieve sombreado y grietas verticales de corteza
+    ctx.fillStyle = '#302319';
+    ctx.beginPath();
+    ctx.moveTo(2, -3);
+    ctx.quadraticCurveTo(3, -48, 2, -104);
+    ctx.lineTo(8, -96);
+    ctx.quadraticCurveTo(9, -44, 13, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.1;
+    for (const [bx, y1, y2] of [
+      [-5, -14, -46],
+      [0, -32, -84],
+      [4, -10, -40],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(bx, y1);
+      ctx.quadraticCurveTo(bx - 1.5, (y1 + y2) * 0.5, bx + 1, y2);
+      ctx.stroke();
+    }
+
+    // Copa frondosa de hojas en capas con tinta oscura
+    const canopyClusters: Array<[number, number, number, number, string]> = [
+      [-28, -146, 30, 22, '#2d3924'],
+      [26, -144, 32, 23, '#2d3924'],
+      [0, -162, 42, 26, '#39482e'],
+      [-18, -152, 26, 19, '#495a38'],
+      [18, -154, 28, 20, '#495a38'],
+      [0, -172, 28, 17, '#586b43'],
+    ];
+    for (const [cx, cy, rx, ry, col] of canopyClusters) {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Toques suaves de sol de mañana porteña en el borde superior de la copa
+    ctx.strokeStyle = 'rgba(222, 202, 148, 0.38)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -170, 22, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  private renderAct6FitzRoy(ctx: CanvasRenderingContext2D): void {
+    if (this.act.id !== 6) return;
+    const viewW = this.getViewWidth();
+    if (this.camX + viewW < 2080 || this.camX > 3420) return;
+
+    const groundY = 600;
+    const ink = '#120e0b';
+    const houseX = 2520;
+    const houseW = 370;
+    const houseTop = 348;
+
+    ctx.save();
+    // 1. Fachada porteña artesanal de 1923 (Calle Fitz Roy 2461)
+    ctx.fillStyle = '#9d8c76';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    ctx.fillRect(houseX, houseTop, houseW, groundY - houseTop);
+    ctx.strokeRect(houseX, houseTop, houseW, groundY - houseTop);
+
+    // Paño vertical ligeramente resaltado en torno al portal central
+    ctx.fillStyle = '#a89780';
+    ctx.fillRect(houseX + 126, houseTop + 18, 118, groundY - (houseTop + 18));
+
+    // Líneas horizontales de almohadillado en el revoque
+    ctx.strokeStyle = 'rgba(18, 14, 11, 0.22)';
+    ctx.lineWidth = 1;
+    for (let ry = houseTop + 34; ry < groundY - 46; ry += 18) {
+      ctx.beginPath();
+      ctx.moveTo(houseX + 4, ry);
+      ctx.lineTo(houseX + houseW - 4, ry);
+      ctx.stroke();
+    }
+
+    // Pilastras laterales y enmarcando el portal
+    ctx.fillStyle = '#8b7a64';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    for (const px of [houseX, houseX + 122, houseX + 236, houseX + houseW - 14]) {
+      ctx.fillRect(px, houseTop + 18, 14, groundY - (houseTop + 18) - 42);
+      ctx.strokeRect(px, houseTop + 18, 14, groundY - (houseTop + 18) - 42);
+    }
+
+    // Cornisa moldurada superior, friso y ménsulas
+    ctx.fillStyle = '#b9a78f';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.7;
+    ctx.fillRect(houseX - 7, houseTop - 12, houseW + 14, 15);
+    ctx.strokeRect(houseX - 7, houseTop - 12, houseW + 14, 15);
+    ctx.fillStyle = '#a6957e';
+    ctx.fillRect(houseX - 3, houseTop + 3, houseW + 6, 15);
+    ctx.strokeRect(houseX - 3, houseTop + 3, houseW + 6, 15);
+    // Dentículos bajo cornisa
+    ctx.fillStyle = '#6f6151';
+    for (let dx = houseX + 6; dx < houseX + houseW - 8; dx += 16) {
+      ctx.fillRect(dx, houseTop + 1, 7, 5);
+      ctx.strokeRect(dx, houseTop + 1, 7, 5);
+    }
+
+    // Zócalo inferior de piedra gris-parda con juntas
+    ctx.fillStyle = '#6c5f50';
+    ctx.fillRect(houseX, groundY - 42, houseW, 42);
+    ctx.strokeRect(houseX, groundY - 42, houseW, 42);
+    ctx.strokeStyle = 'rgba(18, 14, 11, 0.38)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(houseX, groundY - 21);
+    ctx.lineTo(houseX + houseW, groundY - 21);
+    for (let sx = houseX + 34; sx < houseX + houseW - 10; sx += 38) {
+      ctx.moveTo(sx, groundY - 42);
+      ctx.lineTo(sx, groundY - 21);
+      ctx.moveTo(sx - 18, groundY - 21);
+      ctx.lineTo(sx - 18, groundY);
+    }
+    ctx.stroke();
+
+    // Puerta doble tablerada alta con umbral de piedra y banderola semicircular de hierro
+    const doorX = 2678;
+    const doorW = 54;
+    const doorTop = 472;
+    // Marco de mampostería del portal
+    ctx.fillStyle = '#7e6e5c';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(doorX - 6, doorTop - 26, doorW + 12, groundY - (doorTop - 26));
+    ctx.strokeRect(doorX - 6, doorTop - 26, doorW + 12, groundY - (doorTop - 26));
+
+    // Escalón de entrada (umbral de granito)
+    ctx.fillStyle = '#8b8378';
+    ctx.fillRect(doorX - 8, groundY - 8, doorW + 16, 8);
+    ctx.strokeRect(doorX - 8, groundY - 8, doorW + 16, 8);
+
+    // Banderola superior con vidrio oscuro y abanico de hierro forjado
+    ctx.fillStyle = '#201b18';
+    ctx.fillRect(doorX, doorTop - 20, doorW, 18);
+    ctx.strokeRect(doorX, doorTop - 20, doorW, 18);
+    ctx.strokeStyle = '#6f6559';
+    ctx.lineWidth = 1.1;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(doorX + doorW / 2, doorTop - 2);
+      ctx.lineTo(doorX + doorW / 2 + i * 11, doorTop - 19);
+      ctx.stroke();
+    }
+
+    // Dintel entre banderola y hojas
+    ctx.fillStyle = '#5a4a3c';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(doorX - 2, doorTop - 4, doorW + 4, 6);
+    ctx.strokeRect(doorX - 2, doorTop - 4, doorW + 4, 6);
+
+    // Hojas dobles de madera tallada
+    ctx.fillStyle = '#38261a';
+    ctx.fillRect(doorX, doorTop + 2, doorW, groundY - 8 - (doorTop + 2));
+    ctx.strokeRect(doorX, doorTop + 2, doorW, groundY - 8 - (doorTop + 2));
+    ctx.beginPath();
+    ctx.moveTo(doorX + doorW / 2, doorTop + 2);
+    ctx.lineTo(doorX + doorW / 2, groundY - 8);
+    ctx.stroke();
+    // Cuarterones moldurados en cada hoja y picaportes de bronce
+    for (const leafX of [doorX + 4, doorX + doorW / 2 + 4]) {
+      ctx.fillStyle = '#2b1c13';
+      ctx.strokeStyle = '#583d29';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(leafX, doorTop + 10, 19, 34);
+      ctx.strokeRect(leafX, doorTop + 10, 19, 34);
+      ctx.fillRect(leafX, doorTop + 52, 19, 44);
+      ctx.strokeRect(leafX, doorTop + 52, 19, 44);
+    }
+    ctx.fillStyle = '#c89e4c';
+    ctx.fillRect(doorX + doorW / 2 - 5, doorTop + 62, 3, 7);
+    ctx.fillRect(doorX + doorW / 2 + 2, doorTop + 62, 3, 7);
+
+    // Ventanas altas con dintel, antepecho, postigos de madera y reja forjada trabajada
+    for (const wx of [2556, 2784]) {
+      const wy = 418;
+      const ww = 66;
+      const wh = 108;
+      // Dintel y antepecho moldurados
+      ctx.fillStyle = '#b4a38c';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(wx - 5, wy - 8, ww + 10, 8);
+      ctx.strokeRect(wx - 5, wy - 8, ww + 10, 8);
+      ctx.fillRect(wx - 4, wy + wh, ww + 8, 7);
+      ctx.strokeRect(wx - 4, wy + wh, ww + 8, 7);
+
+      // Vano oscuro y vidrios repartidos
+      ctx.fillStyle = '#1f1a17';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.strokeRect(wx, wy, ww, wh);
+      ctx.strokeStyle = '#3f352d';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(wx + ww / 2, wy);
+      ctx.lineTo(wx + ww / 2, wy + wh);
+      ctx.moveTo(wx, wy + wh * 0.42);
+      ctx.lineTo(wx + ww, wy + wh * 0.42);
+      ctx.stroke();
+
+      // Postigos laterales de madera abiertos con celosías
+      for (const sx of [wx - 13, wx + ww + 1]) {
+        ctx.fillStyle = '#473425';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.3;
+        ctx.fillRect(sx, wy, 12, wh);
+        ctx.strokeRect(sx, wy, 12, wh);
+        ctx.strokeStyle = '#291d14';
+        ctx.lineWidth = 0.9;
+        for (let ly = wy + 6; ly < wy + wh - 4; ly += 6) {
+          ctx.beginPath();
+          ctx.moveTo(sx + 2, ly);
+          ctx.lineTo(sx + 10, ly + 1.5);
+          ctx.stroke();
+        }
+      }
+
+      // Reja de hierro forjado con barrotes y volutas
+      ctx.strokeStyle = '#161311';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy + 18);
+      ctx.lineTo(wx + ww, wy + 18);
+      ctx.moveTo(wx, wy + wh - 18);
+      ctx.lineTo(wx + ww, wy + wh - 18);
+      for (let bx = wx + 10; bx < wx + ww - 4; bx += 11) {
+        ctx.moveTo(bx, wy + 2);
+        ctx.lineTo(bx, wy + wh - 2);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 1.2;
+      for (const cx of [wx + 16, wx + ww - 16]) {
+        ctx.beginPath();
+        ctx.arc(cx, wy + 10, 5, 0, Math.PI * 2);
+        ctx.arc(cx, wy + wh - 10, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Chapa esmaltada "2461" sobre el portal
+    ctx.fillStyle = '#192738';
+    ctx.strokeStyle = '#dfd3be';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(doorX + 5, doorTop - 46, 44, 18);
+    ctx.strokeRect(doorX + 5, doorTop - 46, 44, 18);
+    ctx.fillStyle = '#f3ece2';
+    ctx.font = 'bold 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('2461', doorX + 27, doorTop - 33);
+
+    // Verja frontal de hierro forjado con puntas de lanza y murete de piedra
+    ctx.fillStyle = '#6c5f50';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    for (const [fx1, fx2] of [
+      [houseX + 4, doorX - 10],
+      [doorX + doorW + 10, houseX + houseW - 4],
+    ]) {
+      ctx.fillRect(fx1, groundY - 12, fx2 - fx1, 12);
+      ctx.strokeRect(fx1, groundY - 12, fx2 - fx1, 12);
+      ctx.strokeStyle = '#161311';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(fx1, groundY - 46);
+      ctx.lineTo(fx2, groundY - 46);
+      ctx.moveTo(fx1, groundY - 22);
+      ctx.lineTo(fx2, groundY - 22);
+      ctx.stroke();
+      for (let bx = fx1 + 6; bx < fx2 - 4; bx += 11) {
+        ctx.beginPath();
+        ctx.moveTo(bx, groundY - 12);
+        ctx.lineTo(bx, groundY - 54);
+        ctx.stroke();
+        ctx.fillStyle = '#161311';
+        ctx.beginPath();
+        ctx.moveTo(bx, groundY - 58);
+        ctx.lineTo(bx - 2.2, groundY - 52);
+        ctx.lineTo(bx + 2.2, groundY - 52);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#6c5f50';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4;
+    }
+
+    // 2. Árboles de vereda en la cuadra de Fitz Roy (uno de ellos recibe a Varela herido)
+    for (const tx of this.getAct6TreePositions()) {
+      this.drawPalermoTree(ctx, tx, groundY, tx === 2500 ? 0.94 : 1.0);
+    }
+
+    // 3. Héctor Benigno Varela (caminando hacia Santa Fe, o abrazado al tronco / caído sin cilindros)
+    const varelaX = this.getAct6VarelaCurrentX();
+    if (this.act6Phase === 'approach') {
+      const varelaPose = this.computePose({
+        mode: this.act6VarelaWalking ? 'walk' : 'idle',
+        phase: this.worldTime * (this.act6VarelaWalking ? 4.6 : 1.4),
+      });
+      this.drawRotoscopedHuman(ctx, varelaX, groundY, this.act6VarelaWalking ? 1 : -1, varelaPose, {
+        coat: '#343929',
+        coatHighlight: '#4b523b',
+        trousers: '#25291e',
+        hat: '#2c3123',
+        hatStyle: 'military_cap',
+        scarf: null,
+        brassButtons: true,
+        mustache: true,
+        rimColor: '#e09f3e',
+        coatFlow: this.act6VarelaWalking ? 1.1 : 0,
+      });
+      if (!this.isAct6GirlInDangerZone()) {
+        this.drawFloatingBeacon(ctx, varelaX, groundY - 76, '#e09f3e');
+      }
+    } else if (this.act6Phase === 'after_blast') {
+      // Gorra caída sobre la vereda donde estalló el paquete
+      ctx.fillStyle = '#2c3123';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(this.act6BlastCenterX - 20, groundY - 5, 11, 5);
+      ctx.strokeRect(this.act6BlastCenterX - 20, groundY - 5, 11, 5);
+
+      const maxHp = this.difficulty.id === 'easy' ? 2 : 3;
+      const damageRatio = Math.max(0, Math.min(1, (maxHp - this.act6VarelaHp) / maxHp));
+      const staggering = this.act6VarelaStaggerTimer > 0;
+      const clingFacing: 1 | -1 = staggering
+        ? this.act6TreeTargetX >= varelaX
+          ? 1
+          : -1
+        : 1;
+      const clingPose = staggering
+        ? {
+            ...this.computePose({ mode: 'walk', phase: this.worldTime * 8.5 }),
+            hipDrop: 5,
+            torsoLean: 0.34,
+            frontShoulder: -1.15,
+            frontElbow: -0.55,
+            backShoulder: -0.95,
+            backElbow: -0.5,
+          }
+        : {
+            hipDrop: 5 + damageRatio * 14,
+            torsoLean: 0.22 + damageRatio * 0.28,
+            frontHip: 0.35 + damageRatio * 0.72,
+            frontKnee: 0.48 + damageRatio * 0.85,
+            backHip: -0.16 + damageRatio * 0.34,
+            backKnee: 0.42 + damageRatio * 0.8,
+            frontShoulder: -1.28 + damageRatio * 0.35,
+            frontElbow: -0.82,
+            backShoulder: -1.12 + damageRatio * 0.3,
+            backElbow: -0.76,
+            headTilt: -0.22 - damageRatio * 0.22,
+          };
+
+      this.drawRotoscopedHuman(ctx, varelaX, groundY, clingFacing, clingPose, {
+        coat: this.act6VarelaHurtFlash > 0.2 ? '#a82c2c' : '#343929',
+        coatHighlight: this.act6VarelaHurtFlash > 0.2 ? '#c94c4c' : '#4b523b',
+        trousers: '#25291e',
+        hat: '#2c3123',
+        hatStyle: 'none',
+        scarf: null,
+        brassButtons: true,
+        mustache: true,
+        rimColor: '#e09f3e',
+      });
+
+      if (this.act6VarelaHp > 0) {
+        for (let i = 0; i < maxHp; i++) {
+          ctx.fillStyle = i < this.act6VarelaHp ? '#c82828' : 'rgba(24,20,18,0.6)';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(
+            varelaX + (i - (maxHp - 1) / 2) * 11,
+            groundY - 72 + damageRatio * 14,
+            3.6,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Fase 'arrest': Varela desplomado al pie del árbol (silueta rotoscopiada, sin óvalos abstractos)
+      ctx.fillStyle = '#2c3123';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(this.act6BlastCenterX - 20, groundY - 5, 11, 5);
+      ctx.strokeRect(this.act6BlastCenterX - 20, groundY - 5, 11, 5);
+
+      const collapsedPose: SkeletalPose = {
+        hipDrop: 21.5,
+        torsoLean: 0.72,
+        frontHip: 1.32,
+        frontKnee: 1.35,
+        backHip: 0.96,
+        backKnee: 1.48,
+        frontShoulder: 0.45,
+        frontElbow: -0.52,
+        backShoulder: 0.65,
+        backElbow: -0.44,
+        headTilt: -0.42,
+      };
+      this.drawRotoscopedHuman(ctx, this.act6TreeTargetX - 11, groundY, 1, collapsedPose, {
+        coat: '#343929',
+        coatHighlight: '#4b523b',
+        trousers: '#25291e',
+        hat: '#2c3123',
+        hatStyle: 'none',
+        scarf: null,
+        brassButtons: true,
+        mustache: true,
+        rimColor: '#9e8f7a',
+      });
+    }
+
+    // 4. Niña del barrio cruzando la vereda (con canastita)
+    const girlWalking =
+      this.act6Phase === 'approach'
+        ? this.act6GirlPauseTimer <= 0
+        : this.act6GirlX > 2180;
+    const girlPose = this.computePose({
+      mode: girlWalking ? (this.act6Phase === 'after_blast' ? 'run' : 'walk') : 'idle',
+      phase: girlWalking ? this.worldTime * 5.2 : this.worldTime * 1.8,
+    });
+    ctx.save();
+    ctx.translate(this.act6GirlX, groundY);
+    ctx.scale(0.68, 0.68);
+    this.drawRotoscopedHuman(ctx, 0, 0, this.act6GirlDir, girlPose, {
+      coat: '#8a5d48',
+      coatHighlight: '#aa775f',
+      trousers: '#2d2320',
+      hat: '#3b281f',
+      hatStyle: 'none',
+      scarf: '#d9be8c',
+      rimColor: '#f2dec0',
+      skirtHem: true,
+      coatFlow: girlWalking ? 1.5 : 0,
+    });
+    // Canastita de compras en mano
+    ctx.fillStyle = '#b88f52';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(this.act6GirlDir * 8 - 4, -27, 9, 8);
+    ctx.strokeRect(this.act6GirlDir * 8 - 4, -27, 9, 8);
+    ctx.restore();
+
+    ctx.restore();
   }
 
   private renderAct1StrikeAtmosphere(ctx: CanvasRenderingContext2D): void {
@@ -6121,6 +9224,255 @@ export class GameEngine {
     }
   }
 
+  private renderAct4BackgroundEscort(ctx: CanvasRenderingContext2D): void {
+    if (this.act.id !== 4) return;
+    const viewW = this.getViewWidth();
+    if (this.camX + viewW < 2920 || this.camX > 3360) return;
+
+    const groundY = 600;
+    const ditchStartX = 3015;
+    const ditchEndX = 3265;
+    const ditchCx = (ditchStartX + ditchEndX) / 2;
+    const ink = '#120e0b';
+
+    // 1. Zanja oscura hundida + montículo claro de tierra recién paleada/removida detrás del alambrado cerrado
+    ctx.save();
+    // Depresión oscura de la zanja excavada al ras del suelo
+    ctx.fillStyle = '#15100c';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(ditchStartX + 14, groundY);
+    ctx.quadraticCurveTo(ditchStartX + 46, groundY - 9, ditchCx, groundY - 8);
+    ctx.quadraticCurveTo(ditchEndX - 46, groundY - 9, ditchEndX - 14, groundY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Montículo claro de tierra recién paleada/removida detrás y al borde de la zanja
+    const moundGrad = ctx.createLinearGradient(0, groundY - 26, 0, groundY);
+    moundGrad.addColorStop(0, '#8d714f');
+    moundGrad.addColorStop(0.55, '#6b5338');
+    moundGrad.addColorStop(1, '#483725');
+    ctx.fillStyle = moundGrad;
+    ctx.beginPath();
+    ctx.moveTo(ditchStartX + 26, groundY - 4);
+    ctx.quadraticCurveTo(ditchStartX + 78, groundY - 25, ditchCx - 10, groundY - 21);
+    ctx.quadraticCurveTo(ditchEndX - 72, groundY - 27, ditchEndX - 28, groundY - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Terrones sueltos y textura de tierra removida sobre el montículo
+    const clods: Array<[number, number, number, number, string]> = [
+      [3066, groundY - 8, 12, 4.5, '#7a6042'],
+      [3106, groundY - 12, 16, 5.5, '#8c6f4d'],
+      [3148, groundY - 9, 15, 5, '#644d34'],
+      [3188, groundY - 13, 17, 5.5, '#866b4a'],
+      [3222, groundY - 7, 11, 4, '#6f573b'],
+    ];
+    for (const [cx, cy, rx, ry, fill] of clods) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 2. Pala de hierro y mango de madera clavada oblicuamente en el montículo de tierra removida
+    ctx.save();
+    ctx.translate(3166, groundY - 15);
+    ctx.rotate(0.28);
+    // Hoja de hierro clavada en el montículo
+    ctx.fillStyle = '#4c545c';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-7, -6);
+    ctx.lineTo(7, -6);
+    ctx.lineTo(5, 11);
+    ctx.lineTo(0, 15);
+    ctx.lineTo(-5, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Brillo lateral de hierro gastado
+    ctx.fillStyle = '#7e8891';
+    ctx.fillRect(1, -5, 3, 13);
+    // Virola metálica y mango largo de madera
+    ctx.fillStyle = '#32373c';
+    ctx.fillRect(-2.5, -13, 5, 8);
+    ctx.strokeRect(-2.5, -13, 5, 8);
+    ctx.fillStyle = '#6d4d31';
+    ctx.fillRect(-2.2, -46, 4.4, 34);
+    ctx.strokeRect(-2.2, -46, 4.4, 34);
+    // Empuñadura superior en T
+    ctx.fillStyle = '#533922';
+    ctx.fillRect(-7, -50, 14, 4.5);
+    ctx.strokeRect(-7, -50, 14, 4.5);
+    ctx.restore();
+
+    // Matas bajas de coirón aplastadas al borde
+    ctx.strokeStyle = '#6d5b3b';
+    ctx.lineWidth = 1.6;
+    for (const tx of [3028, 3118, 3202, 3250]) {
+      ctx.beginPath();
+      ctx.moveTo(tx, groundY - 1);
+      ctx.lineTo(tx - 6, groundY - 12);
+      ctx.moveTo(tx + 2, groundY - 1);
+      ctx.lineTo(tx + 5, groundY - 11);
+      ctx.stroke();
+    }
+
+    // 3. Sombreros/boinas criollas y pañuelos rojos claramente visibles sobre la tierra al costado
+    // Sombrero criollo de fieltro oscuro caído (x = 3052)
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.fillStyle = '#4e4033';
+    ctx.beginPath();
+    ctx.ellipse(3052, groundY - 3, 14, 3.8, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#362b21';
+    ctx.beginPath();
+    ctx.arc(3052, groundY - 4, 7.2, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1b1510';
+    ctx.fillRect(3045, groundY - 5.5, 14, 2);
+
+    // Pañuelo rojo obrero extendido sobre el pasto (x = 3098)
+    ctx.fillStyle = '#c82828';
+    ctx.beginPath();
+    ctx.moveTo(3084, groundY - 1);
+    ctx.quadraticCurveTo(3097, groundY - 11, 3112, groundY - 2);
+    ctx.lineTo(3104, groundY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#191512';
+    ctx.beginPath();
+    ctx.moveTo(3092, groundY - 1);
+    ctx.lineTo(3112, groundY - 2);
+    ctx.lineTo(3104, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Boina criolla caída al pie del montículo (x = 3144)
+    ctx.fillStyle = '#2a241f';
+    ctx.beginPath();
+    ctx.ellipse(3144, groundY - 3.2, 11.5, 4.4, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#433930';
+    ctx.beginPath();
+    ctx.ellipse(3143, groundY - 4.4, 7, 2.2, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sombrero de ala caída junto al otro extremo (x = 3206)
+    ctx.fillStyle = '#5c4b3a';
+    ctx.beginPath();
+    ctx.ellipse(3206, groundY - 2.8, 13.5, 3.6, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#3f3226';
+    ctx.beginPath();
+    ctx.arc(3206, groundY - 3.8, 6.8, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Segundo pañuelo rojo caído sobre la tierra al costado derecho (x = 3238)
+    ctx.fillStyle = '#c22626';
+    ctx.beginPath();
+    ctx.moveTo(3226, groundY - 1);
+    ctx.quadraticCurveTo(3238, groundY - 9.5, 3250, groundY - 1.5);
+    ctx.lineTo(3242, groundY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Alambrado cerrado frente a la zanja, firmemente plantado en groundY = 600
+    ctx.save();
+    const fenceX1 = 2995;
+    const fenceX2 = 3285;
+    ctx.strokeStyle = '#181410';
+    ctx.lineWidth = 1.25;
+    for (const wy of [570, 580, 590]) {
+      ctx.beginPath();
+      ctx.moveTo(fenceX1, wy);
+      ctx.lineTo(fenceX2, wy);
+      ctx.stroke();
+      for (let bx = fenceX1 + 22; bx < fenceX2 - 12; bx += 36) {
+        ctx.beginPath();
+        ctx.moveTo(bx - 2, wy - 2.5);
+        ctx.lineTo(bx + 2, wy + 2.5);
+        ctx.stroke();
+      }
+    }
+    for (let px = fenceX1; px <= fenceX2; px += 72) {
+      ctx.fillStyle = '#3c2d1f';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(px - 2.5, 563, 5, groundY - 563);
+      ctx.strokeRect(px - 2.5, 563, 5, groundY - 563);
+    }
+    ctx.restore();
+  }
+
+  private renderAct4DitchGuardBubble(ctx: CanvasRenderingContext2D): void {
+    if (this.act.id !== 4 || this.act4EscortOrderTimer <= 0) return;
+    const ditchGuard = this.guards.find((g) => g.id === 's4_3');
+    if (!ditchGuard || ditchGuard.defeated || ditchGuard.stunTimer > 0) return;
+
+    const viewW = this.getViewWidth();
+    const alpha = Math.min(
+      1,
+      this.act4EscortOrderTimer / 0.65,
+      (4.6 - this.act4EscortOrderTimer) / 0.35
+    );
+    const label = '«Ahora sí se acabó la huelga. Llévenlos a las zanjas.»';
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+    const padX = 11;
+    const boxW = Math.ceil(ctx.measureText(label).width) + padX * 2;
+    const tailX = ditchGuard.x;
+    const anchorX = Math.max(
+      this.camX + boxW / 2 + 12,
+      Math.min(this.camX + viewW - boxW / 2 - 12, tailX)
+    );
+    const boxY = ditchGuard.y - 108;
+    ctx.fillStyle = 'rgba(18, 15, 13, 0.88)';
+    ctx.strokeStyle = 'rgba(224, 159, 62, 0.65)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(anchorX - boxW / 2, boxY, boxW, 24, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Puntero sutil uniendo el globo al guardia militar apostado junto al cerco
+    const clampedTailX = Math.max(anchorX - boxW / 2 + 14, Math.min(anchorX + boxW / 2 - 14, tailX));
+    ctx.fillStyle = 'rgba(18, 15, 13, 0.88)';
+    ctx.beginPath();
+    ctx.moveTo(clampedTailX - 5, boxY + 23.5);
+    ctx.lineTo(clampedTailX + 5, boxY + 23.5);
+    ctx.lineTo(clampedTailX, boxY + 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224, 159, 62, 0.65)';
+    ctx.beginPath();
+    ctx.moveTo(clampedTailX - 5, boxY + 24);
+    ctx.lineTo(clampedTailX, boxY + 30);
+    ctx.lineTo(clampedTailX + 5, boxY + 24);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f2e6cf';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, anchorX, boxY + 15.5);
+    ctx.restore();
+  }
+
   private renderShadows(ctx: CanvasRenderingContext2D): void {
     for (const s of this.act.shadows) {
       ctx.save();
@@ -6209,28 +9561,30 @@ export class GameEngine {
           }
         });
       } else if (kind === 'kiosk') {
-        // 1909 Buenos Aires green wrought-iron corner newspaper kiosk
-        ctx.fillStyle = '#243a31';
-        ctx.strokeStyle = '#111a16';
-        ctx.lineWidth = 1.7;
-        ctx.fillRect(s.x + 12, s.y + 18, s.w - 24, s.h - 18);
-        ctx.strokeRect(s.x + 12, s.y + 18, s.w - 24, s.h - 18);
+        if (this.act.id !== 6) {
+          // 1909 Buenos Aires green wrought-iron corner newspaper kiosk
+          ctx.fillStyle = '#243a31';
+          ctx.strokeStyle = '#111a16';
+          ctx.lineWidth = 1.7;
+          ctx.fillRect(s.x + 12, s.y + 18, s.w - 24, s.h - 18);
+          ctx.strokeRect(s.x + 12, s.y + 18, s.w - 24, s.h - 18);
 
-        // Copper/slate pitched roof
-        ctx.fillStyle = '#3b4e48';
-        ctx.beginPath();
-        ctx.moveTo(s.x + 4, s.y + 20);
-        ctx.lineTo(s.x + s.w / 2, s.y + 2);
-        ctx.lineTo(s.x + s.w - 4, s.y + 20);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+          // Copper/slate pitched roof
+          ctx.fillStyle = '#3b4e48';
+          ctx.beginPath();
+          ctx.moveTo(s.x + 4, s.y + 20);
+          ctx.lineTo(s.x + s.w / 2, s.y + 2);
+          ctx.lineTo(s.x + s.w - 4, s.y + 20);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
 
-        // Hanging broadsheets
-        ctx.fillStyle = '#d9cfb9';
-        ctx.fillRect(s.x + 22, s.y + 34, 18, 24);
-        ctx.fillRect(s.x + 46, s.y + 34, 18, 24);
-        ctx.fillRect(s.x + 70, s.y + 34, 16, 24);
+          // Hanging broadsheets
+          ctx.fillStyle = '#d9cfb9';
+          ctx.fillRect(s.x + 22, s.y + 34, 18, 24);
+          ctx.fillRect(s.x + 46, s.y + 34, 18, 24);
+          ctx.fillRect(s.x + 70, s.y + 34, 16, 24);
+        }
       } else if (kind === 'coiron') {
         // Matas altas y orgánicas de coirón seco patagónico ondeando con el viento
         const baseY = s.y + s.h;
@@ -6254,32 +9608,22 @@ export class GameEngine {
           ctx.stroke();
         }
       } else if (kind === 'wool_bales') {
-        // Cobertura baja de fardos de lana prensada en arpillera
+        // Cobertura baja de fardos prensados en arpillera/paja seca con sombra de contacto
         const baseY = s.y + s.h;
-        ctx.fillStyle = 'rgba(14, 12, 10, 0.35)';
-        ctx.fillRect(s.x + 4, baseY - 6, s.w - 8, 6);
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(s.x + s.w * 0.5, baseY - 1, s.w * 0.48, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
         const bales = [
-          { x: s.x + 4, y: baseY - 34, w: s.w * 0.48, h: 34 },
-          { x: s.x + s.w * 0.48, y: baseY - 34, w: s.w * 0.48, h: 34 },
-          { x: s.x + s.w * 0.2, y: baseY - 64, w: s.w * 0.56, h: 31 },
+          { x: s.x + 3, y: baseY - 34, w: s.w * 0.47, h: 34, tone: 0, stamp: 'S.C.' },
+          { x: s.x + s.w * 0.5, y: baseY - 34, w: s.w * 0.47, h: 34, tone: 1, stamp: undefined },
+          { x: s.x + s.w * 0.21, y: baseY - 64, w: s.w * 0.56, h: 31, tone: 2, stamp: 'II' },
         ];
+        // Sombra de contacto entre la fila inferior y el fardo superior
+        ctx.fillStyle = 'rgba(14, 10, 7, 0.36)';
+        ctx.fillRect(bales[2].x + 4, bales[2].y + bales[2].h - 3, bales[2].w - 8, 5);
         for (const b of bales) {
-          ctx.fillStyle = '#7e6d53';
-          ctx.strokeStyle = '#18130e';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.roundRect(b.x, b.y, b.w, b.h, 5);
-          ctx.fill();
-          ctx.stroke();
-          // Zunchos de alambre/hierro
-          ctx.strokeStyle = '#2d2620';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(b.x + b.w * 0.28, b.y);
-          ctx.lineTo(b.x + b.w * 0.28, b.y + b.h);
-          ctx.moveTo(b.x + b.w * 0.72, b.y);
-          ctx.lineTo(b.x + b.w * 0.72, b.y + b.h);
-          ctx.stroke();
+          this.drawEditorialBale(ctx, b.x, b.y, b.w, b.h, { tone: b.tone, stamp: b.stamp });
         }
       } else if (kind === 'wool_cart') {
         // Carro rural de lana detenido a ras del suelo para agacharse detrás
@@ -6289,14 +9633,8 @@ export class GameEngine {
         ctx.ellipse(s.x + s.w / 2, baseY - 2, s.w * 0.48, 5, 0, 0, Math.PI * 2);
         ctx.fill();
         // Fardos cargados sobre la chata
-        ctx.fillStyle = '#857357';
-        ctx.strokeStyle = '#17120e';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.roundRect(s.x + 14, baseY - 68, 42, 26, 6);
-        ctx.roundRect(s.x + 56, baseY - 64, 46, 24, 6);
-        ctx.fill();
-        ctx.stroke();
+        this.drawEditorialBale(ctx, s.x + 14, baseY - 68, 42, 25, { tone: 2, compact: true });
+        this.drawEditorialBale(ctx, s.x + 56, baseY - 65, 46, 23, { tone: 0, compact: true });
         // Caja de madera rústica
         ctx.fillStyle = '#4a3423';
         ctx.fillRect(s.x + 8, baseY - 46, s.w - 16, 26);
@@ -6347,8 +9685,277 @@ export class GameEngine {
         // Puerta abierta en penumbra
         ctx.fillStyle = 'rgba(10, 10, 12, 0.62)';
         ctx.fillRect(s.x + s.w * 0.3, baseY - 56, s.w * 0.4, 56);
+      } else if (kind === 'overturned_cart') {
+        // Chata o carro de campamento volcado de costado sobre la estepa (cobertura opaca en tinta)
+        const baseY = s.y + s.h;
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(s.x + s.w / 2, baseY - 2, s.w * 0.48, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Caja volcada inclinada con tablas de madera oscura
+        ctx.save();
+        ctx.translate(s.x + s.w * 0.48, baseY - 28);
+        ctx.rotate(-0.22);
+        ctx.fillStyle = '#473322';
+        ctx.strokeStyle = '#120e0b';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-s.w * 0.42, -24, s.w * 0.84, 42);
+        ctx.strokeRect(-s.w * 0.42, -24, s.w * 0.84, 42);
+        // Tablas y refuerzos de hierro
+        ctx.strokeStyle = '#241a12';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-s.w * 0.42, -10);
+        ctx.lineTo(s.w * 0.42, -10);
+        ctx.moveTo(-s.w * 0.42, 4);
+        ctx.lineTo(s.w * 0.42, 4);
+        ctx.stroke();
+        ctx.fillStyle = '#23282e';
+        ctx.fillRect(-s.w * 0.22, -24, 5, 42);
+        ctx.fillRect(s.w * 0.16, -24, 5, 42);
+        ctx.restore();
+
+        // Rueda caída apoyada delante + eje asomando
+        const wx = s.x + s.w * 0.72;
+        const wy = baseY - 19;
+        ctx.strokeStyle = '#14100d';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 17, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#684e36';
+        ctx.lineWidth = 1.3;
+        for (let r = 0; r < 6; r++) {
+          const ang = (r * Math.PI) / 3 + 0.3;
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + Math.cos(ang) * 15, wy + Math.sin(ang) * 15);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#8b6f47';
+        ctx.beginPath();
+        ctx.arc(wx, wy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (kind === 'railway_crates') {
+        // Pilas de cajones de madera de almacén/ferrocarril años 1920
+        const baseY = s.y + s.h;
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(s.x + s.w * 0.5, baseY - 1, s.w * 0.48, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const leftW = Math.round(s.w * 0.48);
+        const rightW = Math.round(s.w * 0.46);
+        const topW = Math.round(s.w * 0.54);
+        const topX = Math.round(s.x + s.w * 0.18);
+        const topY = baseY - 72;
+
+        this.drawEditorialCrate(ctx, s.x + 4, baseY - 42, leftW, 42, { tone: 0, diagDir: 1, stamp: 'F.C.' });
+        this.drawEditorialCrate(ctx, s.x + Math.round(s.w * 0.5), baseY - 38, rightW, 38, { tone: 1, diagDir: -1 });
+        // Sombra de apoyo del cajón superior sobre la fila inferior
+        ctx.fillStyle = 'rgba(12, 9, 6, 0.36)';
+        ctx.fillRect(topX + 2, topY + 30, topW - 4, 4);
+        this.drawEditorialCrate(ctx, topX, topY, topW, 32, { tone: 2, diagDir: 1, stamp: '21' });
+      } else if (kind === 'canadon_rock') {
+        // Afloramiento de roca basáltica del cañadón/cordillera con facetas, grietas en tinta y matojos secos
+        const baseY = s.y + s.h;
+        const ink = '#120e0b';
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(s.x + s.w / 2, baseY - 2, s.w * 0.49, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Peñasco principal tallado con facetas
+        const peakX = s.x + s.w * 0.4;
+        const peakY = s.y + 7;
+        const rightShoulderX = s.x + s.w * 0.72;
+        const rightShoulderY = s.y + 18;
+        const midRidgeX = s.x + s.w * 0.54;
+        const midRidgeY = s.y + 44;
+
+        ctx.fillStyle = '#4c443c';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.moveTo(s.x + 5, baseY);
+        ctx.lineTo(s.x + 11, s.y + 34);
+        ctx.lineTo(s.x + s.w * 0.23, s.y + 20);
+        ctx.lineTo(peakX, peakY);
+        ctx.lineTo(rightShoulderX, rightShoulderY);
+        ctx.lineTo(s.x + s.w - 8, s.y + 40);
+        ctx.lineTo(s.x + s.w - 3, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Faceta en sombra izquierda/inferior
+        ctx.fillStyle = '#332d27';
+        ctx.beginPath();
+        ctx.moveTo(s.x + 5, baseY);
+        ctx.lineTo(s.x + 11, s.y + 34);
+        ctx.lineTo(s.x + s.w * 0.23, s.y + 20);
+        ctx.lineTo(peakX, peakY);
+        ctx.lineTo(midRidgeX, midRidgeY);
+        ctx.lineTo(s.x + s.w * 0.45, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Facetas iluminadas derecha-superior
+        ctx.fillStyle = '#6a6054';
+        ctx.beginPath();
+        ctx.moveTo(peakX, peakY);
+        ctx.lineTo(rightShoulderX, rightShoulderY);
+        ctx.lineTo(s.x + s.w - 10, s.y + 40);
+        ctx.lineTo(midRidgeX, midRidgeY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#7b7062';
+        ctx.beginPath();
+        ctx.moveTo(peakX, peakY);
+        ctx.lineTo(s.x + s.w * 0.56, s.y + 14);
+        ctx.lineTo(midRidgeX + 4, s.y + 28);
+        ctx.lineTo(s.x + s.w * 0.44, s.y + 25);
+        ctx.closePath();
+        ctx.fill();
+
+        // Aristas, grietas y trazos de sombreado en tinta artesanal
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(peakX, peakY);
+        ctx.lineTo(midRidgeX, midRidgeY);
+        ctx.lineTo(s.x + s.w * 0.45, baseY);
+        ctx.moveTo(midRidgeX, midRidgeY);
+        ctx.lineTo(s.x + s.w - 11, s.y + 43);
+        ctx.moveTo(s.x + s.w * 0.23, s.y + 20);
+        ctx.lineTo(s.x + s.w * 0.34, s.y + 42);
+        ctx.lineTo(s.x + s.w * 0.26, s.y + 62);
+        ctx.moveTo(rightShoulderX - 4, rightShoulderY + 4);
+        ctx.lineTo(s.x + s.w * 0.65, s.y + 58);
+        ctx.stroke();
+
+        // Achurado fino en la cara sombreada izquierda
+        ctx.strokeStyle = 'rgba(18, 14, 11, 0.52)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        for (let hy = s.y + 38; hy < baseY - 8; hy += 7) {
+          ctx.moveTo(s.x + 14, hy);
+          ctx.lineTo(s.x + 28, hy + 4);
+        }
+        ctx.stroke();
+
+        // Motas minerales / liquen austral muy sutiles
+        ctx.fillStyle = 'rgba(156, 147, 118, 0.38)';
+        ctx.fillRect(s.x + s.w * 0.56, s.y + 22, 6, 3);
+        ctx.fillRect(s.x + s.w * 0.62, s.y + 31, 4, 2.5);
+        ctx.fillRect(s.x + s.w * 0.25, s.y + 46, 5, 2.5);
+
+        // Bloque de piedra secundario apoyado en la base derecha
+        ctx.fillStyle = '#3f3831';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(s.x + s.w * 0.56, baseY);
+        ctx.lineTo(s.x + s.w * 0.64, baseY - 22);
+        ctx.lineTo(s.x + s.w * 0.86, baseY - 19);
+        ctx.lineTo(s.x + s.w - 1, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#5a5046';
+        ctx.beginPath();
+        ctx.moveTo(s.x + s.w * 0.64, baseY - 22);
+        ctx.lineTo(s.x + s.w * 0.86, baseY - 19);
+        ctx.lineTo(s.x + s.w * 0.92, baseY - 6);
+        ctx.lineTo(s.x + s.w * 0.72, baseY - 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Re-delinear contorno exterior principal para nitidez
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(s.x + 5, baseY);
+        ctx.lineTo(s.x + 11, s.y + 34);
+        ctx.lineTo(s.x + s.w * 0.23, s.y + 20);
+        ctx.lineTo(peakX, peakY);
+        ctx.lineTo(rightShoulderX, rightShoulderY);
+        ctx.lineTo(s.x + s.w - 8, s.y + 40);
+        ctx.lineTo(s.x + s.w - 3, baseY);
+        ctx.stroke();
+
+        // Matojos secos de coirón en la base de la roca
+        ctx.lineCap = 'round';
+        for (const [tx, count] of [
+          [s.x + 10, 4],
+          [s.x + s.w * 0.48, 3],
+          [s.x + s.w - 9, 4],
+        ] as const) {
+          for (let b = 0; b < count; b++) {
+            const spread = (b - (count - 1) / 2) * 3.8;
+            ctx.strokeStyle = b % 2 === 0 ? '#8c7549' : '#655434';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(tx + spread * 0.35, baseY);
+            ctx.quadraticCurveTo(tx + spread * 0.7, baseY - 8, tx + spread * 1.4, baseY - 13 - (b % 2) * 4);
+            ctx.stroke();
+          }
+        }
+      } else if (kind === 'palermo_tree') {
+        this.drawPalermoTree(ctx, s.x + s.w / 2, s.y + s.h, 1.0);
+      } else if (kind === 'zaguan_pillar') {
+        // Pilares y zaguán porteño de mampostería y madera oscura para ocultarse de día
+        const baseY = s.y + s.h;
+        const ink = '#120e0b';
+        ctx.fillStyle = 'rgba(14, 11, 9, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(s.x + s.w / 2, baseY - 1, s.w * 0.48, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fondo del hueco de zaguán con puerta de madera tablerada
+        const wallX = s.x + 10;
+        const wallW = s.w - 20;
+        const wallTop = s.y + 10;
+        ctx.fillStyle = '#7e6e5c';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(wallX, wallTop, wallW, baseY - wallTop);
+        ctx.strokeRect(wallX, wallTop, wallW, baseY - wallTop);
+
+        ctx.fillStyle = '#2d1f15';
+        ctx.fillRect(wallX + 14, wallTop + 16, wallW - 28, baseY - (wallTop + 16));
+        ctx.strokeRect(wallX + 14, wallTop + 16, wallW - 28, baseY - (wallTop + 16));
+        ctx.strokeStyle = '#4f3827';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s.x + s.w / 2, wallTop + 18);
+        ctx.lineTo(s.x + s.w / 2, baseY - 2);
+        ctx.stroke();
+
+        // Pilares laterales con capitel y zócalo
+        for (const px of [s.x + 4, s.x + s.w - 22]) {
+          ctx.fillStyle = '#978772';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(px, s.y + 12, 18, s.h - 12);
+          ctx.strokeRect(px, s.y + 12, 18, s.h - 12);
+          ctx.fillStyle = '#b4a38c';
+          ctx.fillRect(px - 3, s.y + 4, 24, 9);
+          ctx.strokeRect(px - 3, s.y + 4, 24, 9);
+          ctx.fillStyle = '#65594a';
+          ctx.fillRect(px - 2, baseY - 22, 22, 22);
+          ctx.strokeRect(px - 2, baseY - 22, 22, 22);
+        }
+
+        // Dintel superior moldurado
+        ctx.fillStyle = '#ab9a83';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(s.x, s.y, s.w, 10);
+        ctx.strokeRect(s.x, s.y, s.w, 10);
       } else {
-        // Classic shadow alcove (Act III)
         ctx.fillStyle = 'rgba(8, 8, 10, 0.72)';
         ctx.beginPath();
         ctx.roundRect(s.x, s.y, s.w, s.h, [s.w / 2, s.w / 2, 0, 0]);
@@ -6365,11 +9972,10 @@ export class GameEngine {
 
   private renderCoverForeground(ctx: CanvasRenderingContext2D): void {
     const cx = this.px + PLAYER_W / 2;
-    const cy = this.py + this.currentHeight() / 2;
     const footY = this.py + this.currentHeight();
 
     // Pista mínima y discreta solo cuando el jugador está parado dentro de una cobertura sin agacharse
-    if (!this.crouching && this.grounded && this.stealthState !== 'hidden' && !this.ended) {
+    if (!this.horse?.mounted && !this.crouching && this.grounded && this.stealthState !== 'hidden' && !this.ended) {
       const insideCover = this.act.shadows.some(
         (s) => cx >= s.x && cx <= s.x + s.w && footY >= s.y && footY <= s.y + s.h + 6
       );
@@ -6393,75 +9999,347 @@ export class GameEngine {
         ctx.restore();
       }
     }
+  }
 
-    if (this.stealthState !== 'hidden') return;
+  private drawEditorialBale(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    opts?: { tone?: number; stamp?: string; compact?: boolean }
+  ): void {
+    ctx.save();
+    const ink = '#120e0b';
+    const compact = opts?.compact ?? false;
+    const tone = opts?.tone ?? Math.abs(Math.floor(x * 0.13 + y * 0.07)) % 3;
+    const palettes = [
+      { top: '#9e885d', mid: '#826d47', bot: '#604f32', strawLight: '#baa477', strawDark: '#473923' },
+      { top: '#8f7b53', mid: '#74613f', bot: '#56462c', strawLight: '#ad976a', strawDark: '#3f321e' },
+      { top: '#a79268', mid: '#8b764f', bot: '#675638', strawLight: '#c4ae82', strawDark: '#4e3f27' },
+    ];
+    const pal = palettes[tone % palettes.length];
 
-    for (const s of this.act.shadows) {
-      const kind = s.coverKind || 'shadow';
-      if (kind === 'shadow') continue;
-      if (cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h) {
-        ctx.save();
-        ctx.globalAlpha = 0.78;
-        if (kind === 'column') {
-          const colW = 34;
-          const colX = s.x + s.w / 2 - colW / 2;
-          ctx.fillStyle = '#b8ab94';
-          ctx.strokeStyle = '#241f1b';
-          ctx.lineWidth = 1.5;
-          ctx.fillRect(colX, s.y + 24, colW, s.h - 36);
-          ctx.strokeRect(colX, s.y + 24, colW, s.h - 36);
-        } else if (kind === 'carriage') {
-          ctx.fillStyle = '#23201e';
-          ctx.strokeStyle = '#0e0c0a';
-          ctx.lineWidth = 1.5;
+    const tx1 = x + w * 0.28;
+    const tx2 = x + w * 0.72;
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.5;
+    const r = Math.min(4.5, w * 0.1, h * 0.2);
+    const bulge = compact ? 0.8 : 1.7;
+    const cinch = compact ? 0.8 : 1.5;
+
+    // Silueta orgánica abombada en costados y levemente hundida bajo cada atadura
+    const traceBalePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.quadraticCurveTo((x + r + tx1) * 0.5, y - 0.5, tx1, y + cinch);
+      ctx.quadraticCurveTo(cx, y - 0.6, tx2, y + cinch);
+      ctx.quadraticCurveTo((tx2 + x + w - r) * 0.5, y - 0.5, x + w - r, y);
+      ctx.quadraticCurveTo(x + w + bulge, cy, x + w - r, y + h);
+      ctx.quadraticCurveTo((tx2 + x + w - r) * 0.5, y + h + 0.5, tx2, y + h - cinch * 0.7);
+      ctx.quadraticCurveTo(cx, y + h + 0.6, tx1, y + h - cinch * 0.7);
+      ctx.quadraticCurveTo((x + r + tx1) * 0.5, y + h + 0.5, x + r, y + h);
+      ctx.quadraticCurveTo(x - bulge, cy, x + r, y);
+      ctx.closePath();
+    };
+
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, pal.top);
+    grad.addColorStop(0.55, pal.mid);
+    grad.addColorStop(1, pal.bot);
+    traceBalePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Textura interna de paja seca / arpillera entrecruzada dentro de la silueta
+    ctx.save();
+    traceBalePath();
+    ctx.clip();
+
+    // Borde superior iluminado y sombra de contacto inferior
+    ctx.fillStyle = 'rgba(232, 212, 168, 0.22)';
+    ctx.fillRect(x, y, w, Math.max(3, h * 0.16));
+    ctx.fillStyle = 'rgba(18, 13, 9, 0.22)';
+    ctx.fillRect(x, y + h - Math.max(3, h * 0.16), w, Math.max(3, h * 0.16));
+
+    // Capas horizontales de heno prensado y trazos cortos entrecruzados
+    const seedBase = Math.abs(Math.sin(x * 0.17 + y * 0.31) * 1000);
+    const strokeStepX = compact ? 7 : 6;
+    const strokeStepY = compact ? 5 : 4.5;
+    for (let py = y + 3; py < y + h - 2; py += strokeStepY) {
+      for (let px = x + 3; px < x + w - 4; px += strokeStepX) {
+        const h1 = (Math.sin(px * 0.73 + py * 1.19 + seedBase) + 1) * 0.5;
+        const h2 = (Math.cos(px * 1.37 - py * 0.61 + seedBase) + 1) * 0.5;
+        const ang = (h1 - 0.5) * 0.55;
+        const len = 3.2 + h2 * 4.2;
+        ctx.strokeStyle = h2 > 0.52 ? pal.strawLight : pal.strawDark;
+        ctx.globalAlpha = h2 > 0.52 ? 0.36 : 0.32;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+        ctx.stroke();
+        if (!compact && h1 > 0.72) {
           ctx.beginPath();
-          ctx.roundRect(s.x + 14, s.y + 38, s.w - 28, s.h - 54, 5);
-          ctx.fill();
+          ctx.moveTo(px + 2, py + 1.5);
+          ctx.lineTo(px + 1 + Math.sin(ang) * 3.5, py - 2.2);
           ctx.stroke();
-        } else if (kind === 'kiosk') {
-          ctx.fillStyle = '#243a31';
-          ctx.strokeStyle = '#111a16';
-          ctx.lineWidth = 1.5;
-          ctx.fillRect(s.x + 16, s.y + 32, s.w - 32, s.h - 34);
-          ctx.strokeRect(s.x + 16, s.y + 32, s.w - 32, s.h - 34);
-        } else if (kind === 'coiron') {
-          const baseY = s.y + s.h;
-          for (let i = 0; i < 12; i++) {
-            const bx = s.x + 12 + (i / 11) * (s.w - 24);
-            const bh = (s.h - 22) * (0.7 + ((i * 5) % 4) * 0.09);
-            const sway = Math.sin(this.worldTime * 3.4 + i) * 3.5 - 4;
-            ctx.strokeStyle = i % 2 === 0 ? '#967d4d' : '#6c5a37';
-            ctx.lineWidth = 2.8;
-            ctx.beginPath();
-            ctx.moveTo(bx, baseY);
-            ctx.quadraticCurveTo(bx + sway * 0.5, baseY - bh * 0.5, bx + sway, baseY - bh);
-            ctx.stroke();
-          }
-        } else if (kind === 'wool_bales') {
-          ctx.fillStyle = '#7e6d53';
-          ctx.strokeStyle = '#18130e';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.roundRect(s.x + 10, s.y + s.h - 42, s.w - 20, 40, 5);
-          ctx.fill();
-          ctx.stroke();
-        } else if (kind === 'wool_cart') {
-          ctx.fillStyle = '#4a3423';
-          ctx.strokeStyle = '#17120e';
-          ctx.lineWidth = 1.4;
-          ctx.fillRect(s.x + 10, s.y + s.h - 46, s.w - 20, 26);
-          ctx.strokeRect(s.x + 10, s.y + s.h - 46, s.w - 20, 26);
-        } else if (kind === 'iron_shed') {
-          ctx.fillStyle = '#323a40';
-          ctx.strokeStyle = '#121518';
-          ctx.lineWidth = 1.4;
-          ctx.fillRect(s.x + 12, s.y + 34, s.w - 24, s.h - 36);
-          ctx.strokeRect(s.x + 12, s.y + 34, s.w - 24, s.h - 36);
         }
-        ctx.restore();
-        break;
       }
     }
+    ctx.globalAlpha = 1;
+
+    // Sello tenue de estibaje o número desgastado en tinta oscura (sin rayas rojas)
+    if (opts?.stamp && w >= 38 && h >= 22) {
+      ctx.fillStyle = 'rgba(26, 18, 12, 0.44)';
+      ctx.font = '700 7px "Fraunces", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(opts.stamp, cx, cy + 2.5);
+    }
+    ctx.restore();
+
+    // Contorno principal en tinta
+    traceBalePath();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = compact ? 1.2 : 1.45;
+    ctx.stroke();
+
+    // Dos sogas / flejes tensos atando verticalmente cada fardo (con surco sombreado y nudo)
+    for (const tx of [tx1, tx2]) {
+      ctx.strokeStyle = 'rgba(18, 13, 8, 0.42)';
+      ctx.lineWidth = compact ? 2.1 : 2.8;
+      ctx.beginPath();
+      ctx.moveTo(tx, y + cinch);
+      ctx.quadraticCurveTo(tx + (tx < cx ? -0.7 : 0.7), cy, tx, y + h - cinch * 0.7);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#2d2217';
+      ctx.lineWidth = compact ? 1.2 : 1.55;
+      ctx.beginPath();
+      ctx.moveTo(tx, y + cinch - 0.3);
+      ctx.quadraticCurveTo(tx + (tx < cx ? -0.7 : 0.7), cy, tx, y + h - cinch * 0.7 + 0.3);
+      ctx.stroke();
+
+      if (!compact) {
+        ctx.fillStyle = '#3d2f20';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(tx, y + h * 0.36, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Briznas o fibras sueltas asomando por los bordes y esquinas
+    if (!compact) {
+      const wisps = [
+        { wx: x + 0.5, wy: y + h * 0.28, dx: -4.2, dy: -1.8 },
+        { wx: x + 0.5, wy: y + h * 0.68, dx: -3.6, dy: 1.5 },
+        { wx: x + w - 0.5, wy: y + h * 0.32, dx: 4.4, dy: -1.4 },
+        { wx: x + w - 0.5, wy: y + h * 0.72, dx: 3.8, dy: 1.8 },
+        { wx: x + w * 0.14, wy: y + 0.5, dx: -2.2, dy: -3.4 },
+        { wx: x + w * 0.84, wy: y + 0.5, dx: 2.5, dy: -3.1 },
+      ];
+      for (let i = 0; i < wisps.length; i++) {
+        const ws = wisps[i];
+        ctx.strokeStyle = i % 2 === 0 ? pal.strawLight : '#2a2015';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(ws.wx, ws.wy);
+        ctx.quadraticCurveTo(ws.wx + ws.dx * 0.55, ws.wy + ws.dy * 0.25, ws.wx + ws.dx, ws.wy + ws.dy);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private drawEditorialCrate(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    opts?: { tone?: number; diagDir?: 1 | -1; stamp?: string }
+  ): void {
+    ctx.save();
+    const ink = '#120e0b';
+    const tone = opts?.tone ?? Math.abs(Math.floor(x * 0.11 + y * 0.09)) % 3;
+    const diagDir = opts?.diagDir ?? (Math.floor(x * 0.05) % 2 === 0 ? 1 : -1);
+    const frame = Math.max(4.5, Math.min(7, Math.min(w, h) * 0.14));
+    const ix = x + frame;
+    const iy = y + frame;
+    const iw = Math.max(8, w - frame * 2);
+    const ih = Math.max(8, h - frame * 2);
+
+    const plankTones = [
+      ['#694b30', '#5e432a', '#64472d', '#543b25'],
+      ['#5c4129', '#66492f', '#553c26', '#60452b'],
+      ['#725335', '#64482e', '#6c4f33', '#5a4028'],
+    ][tone % 3];
+
+    // 1) Tablones horizontales individuales dentro del cajón
+    const plankCount = h >= 44 ? 4 : 3;
+    const plankH = ih / plankCount;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ix, iy, iw, ih);
+    ctx.clip();
+
+    for (let i = 0; i < plankCount; i++) {
+      const py = iy + i * plankH;
+      const ph = i === plankCount - 1 ? iy + ih - py : plankH;
+      ctx.fillStyle = plankTones[i % plankTones.length];
+      ctx.fillRect(ix, py, iw, ph);
+
+      // Luz sutil arriba y vetas finas de madera en cada tabla
+      ctx.fillStyle = 'rgba(205, 168, 120, 0.14)';
+      ctx.fillRect(ix, py, iw, 1.2);
+      ctx.strokeStyle = 'rgba(34, 22, 12, 0.34)';
+      ctx.lineWidth = 0.85;
+      for (let g = 0; g < 2; g++) {
+        const gy = py + ph * (0.34 + g * 0.35);
+        const wave = ((i + g) % 2 === 0 ? 1 : -1) * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(ix + 2, gy);
+        ctx.bezierCurveTo(ix + iw * 0.35, gy + wave, ix + iw * 0.65, gy - wave, ix + iw - 2, gy);
+        ctx.stroke();
+      }
+      if (i > 0) {
+        ctx.strokeStyle = '#18110b';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(ix, py);
+        ctx.lineTo(ix + iw, py);
+        ctx.stroke();
+      }
+    }
+
+    // Sello tenue en la tabla central antes del travesaño
+    if (opts?.stamp && iw >= 28 && ih >= 20) {
+      ctx.fillStyle = 'rgba(26, 18, 12, 0.40)';
+      ctx.font = '700 6.5px "Fraunces", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(opts.stamp, ix + iw * 0.5, iy + ih * 0.5 + 2.2);
+    }
+
+    // 2) Travesaño diagonal con espesor real, borde iluminado y sombra proyectada sobre los tablones
+    const diagThick = Math.max(4.5, Math.min(7, Math.min(w, h) * 0.13));
+    const xA = ix - 2;
+    const xB = ix + iw + 2;
+    const yA = diagDir === 1 ? iy - 2 : iy + ih + 2;
+    const yB = diagDir === 1 ? iy + ih + 2 : iy - 2;
+    const dx = xB - xA;
+    const dy = yB - yA;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * (diagThick * 0.5);
+    const ny = (dx / len) * (diagThick * 0.5);
+
+    // Sombra proyectada debajo del listón diagonal
+    ctx.fillStyle = 'rgba(14, 10, 6, 0.44)';
+    ctx.beginPath();
+    ctx.moveTo(xA + nx + 1.5, yA + ny + 2);
+    ctx.lineTo(xB + nx + 1.5, yB + ny + 2);
+    ctx.lineTo(xB - nx + 1.5, yB - ny + 2);
+    ctx.lineTo(xA - nx + 1.5, yA - ny + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cuerpo del listón diagonal
+    const diagGrad = ctx.createLinearGradient(xA, yA, xB, yB);
+    diagGrad.addColorStop(0, '#7d5b3b');
+    diagGrad.addColorStop(0.5, '#705033');
+    diagGrad.addColorStop(1, '#5d4128');
+    ctx.fillStyle = diagGrad;
+    ctx.beginPath();
+    ctx.moveTo(xA + nx, yA + ny);
+    ctx.lineTo(xB + nx, yB + ny);
+    ctx.lineTo(xB - nx, yB - ny);
+    ctx.lineTo(xA - nx, yA - ny);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    // Borde superior iluminado del listón diagonal
+    const topNx = ny < 0 ? nx : -nx;
+    const topNy = ny < 0 ? ny : -ny;
+    ctx.strokeStyle = 'rgba(218, 184, 136, 0.42)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(xA + topNx * 0.72, yA + topNy * 0.72);
+    ctx.lineTo(xB + topNx * 0.72, yB + topNy * 0.72);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 3) Marco perimetral de listones de madera
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.35;
+
+    // Listones verticales (izq. y der.)
+    ctx.fillStyle = '#735336';
+    ctx.fillRect(x, y, frame, h);
+    ctx.strokeRect(x, y, frame, h);
+    ctx.fillStyle = '#62452b';
+    ctx.fillRect(x + w - frame, y, frame, h);
+    ctx.strokeRect(x + w - frame, y, frame, h);
+
+    // Listón superior (con bisel iluminado arriba)
+    ctx.fillStyle = '#805d3d';
+    ctx.fillRect(x, y, w, frame);
+    ctx.fillStyle = 'rgba(222, 190, 144, 0.34)';
+    ctx.fillRect(x + 1, y + 1, w - 2, 1.5);
+    ctx.strokeRect(x, y, w, frame);
+
+    // Listón inferior (con sombreado/desgaste en el apoyo al suelo)
+    ctx.fillStyle = '#5a3f27';
+    ctx.fillRect(x, y + h - frame, w, frame);
+    ctx.fillStyle = 'rgba(14, 10, 6, 0.34)';
+    ctx.fillRect(x + 1, y + h - 3, w - 2, 2.5);
+    ctx.strokeRect(x, y + h - frame, w, frame);
+
+    // Uniones en las 4 esquinas del marco
+    ctx.strokeStyle = '#18120c';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x + frame, y);
+    ctx.lineTo(x + frame, y + frame);
+    ctx.moveTo(x + w - frame, y);
+    ctx.lineTo(x + w - frame, y + frame);
+    ctx.moveTo(x + frame, y + h - frame);
+    ctx.lineTo(x + frame, y + h);
+    ctx.moveTo(x + w - frame, y + h - frame);
+    ctx.lineTo(x + w - frame, y + h);
+    ctx.stroke();
+
+    // 4) Clavos / remaches oscuros en esquinas y extremos del travesaño
+    const nailOffset = frame * 0.5;
+    const nails = [
+      { nx: x + nailOffset, ny: y + nailOffset },
+      { nx: x + w - nailOffset, ny: y + nailOffset },
+      { nx: x + nailOffset, ny: y + h - nailOffset },
+      { nx: x + w - nailOffset, ny: y + h - nailOffset },
+      { nx: diagDir === 1 ? ix + 3 : ix + iw - 3, ny: iy + 3 },
+      { nx: diagDir === 1 ? ix + iw - 3 : ix + 3, ny: iy + ih - 3 },
+    ];
+    for (const n of nails) {
+      ctx.fillStyle = '#191410';
+      ctx.beginPath();
+      ctx.arc(n.nx, n.ny, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(164, 146, 124, 0.45)';
+      ctx.fillRect(n.nx - 0.5, n.ny - 0.8, 0.8, 0.8);
+    }
+
+    // Contorno exterior firme en tinta
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.restore();
   }
 
   private renderCheckpoints(ctx: CanvasRenderingContext2D): void {
@@ -6502,24 +10380,87 @@ export class GameEngine {
     for (const p of this.act.platforms) {
       ctx.save();
       if (p.kind === 'ground' || p.kind === 'ice') {
-        if ((this.act.id === 1 || this.act.id === 2) && p.kind === 'ground') {
-          // Suelo patagónico de ripio, tierra fría y matas bajas de coirón (cero empedrado urbano)
+        if (
+          (this.act.id === 1 ||
+            this.act.id === 2 ||
+            this.act.id === 3 ||
+            this.act.id === 4 ||
+            this.act.id === 5) &&
+          p.kind === 'ground'
+        ) {
+          // Suelo patagónico de ripio, tierra fría y matas bajas de coirón (en Acto III agrega terraplén, durmientes y rieles; en Acto IV corta cauce hundido en los vados)
+          const fords =
+            this.act.id === 4 && this.act.hazards
+              ? this.act.hazards
+                  .filter((hz) => hz.kind === 'meltwater_ford')
+                  .sort((a, b) => a.x - b.x)
+              : [];
           const soilGrad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
           soilGrad.addColorStop(0, '#443a2e');
           soilGrad.addColorStop(0.22, '#2e261f');
           soilGrad.addColorStop(1, '#1d1814');
           ctx.fillStyle = soilGrad;
-          ctx.fillRect(p.x, p.y, p.w, p.h);
 
-          // Borde superior polvoriento de ripio ocre-gris
-          ctx.fillStyle = '#75664e';
-          ctx.fillRect(p.x, p.y, p.w, 5);
-          ctx.strokeStyle = '#14110e';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x + p.w, p.y);
-          ctx.stroke();
+          if (fords.length === 0) {
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            // Borde superior polvoriento de ripio ocre-gris
+            ctx.fillStyle = '#75664e';
+            ctx.fillRect(p.x, p.y, p.w, 5);
+            ctx.strokeStyle = '#14110e';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + p.w, p.y);
+            ctx.stroke();
+          } else {
+            // Cortar la línea recta del camino para que cada vado quede levemente hundido dentro de la franja marrón del piso
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y + p.h);
+            ctx.lineTo(p.x, p.y);
+            for (const f of fords) {
+              const approach = Math.min(150, Math.floor(f.w * 0.2));
+              const wStart = f.x + approach;
+              const wEnd = f.x + f.w - approach;
+              ctx.lineTo(f.x, p.y);
+              ctx.lineTo(wStart, p.y + 6);
+              ctx.lineTo(wStart + 24, p.y + 24);
+              ctx.lineTo(wEnd - 24, p.y + 24);
+              ctx.lineTo(wEnd, p.y + 6);
+              ctx.lineTo(f.x + f.w, p.y);
+            }
+            ctx.lineTo(p.x + p.w, p.y);
+            ctx.lineTo(p.x + p.w, p.y + p.h);
+            ctx.closePath();
+            ctx.fill();
+
+            // Dibujar la línea superior recta y la cinta de ripio ocre solo fuera de los vados
+            let segStart = p.x;
+            for (const f of fords) {
+              if (f.x > segStart) {
+                const segW = f.x - segStart;
+                ctx.fillStyle = '#75664e';
+                ctx.fillRect(segStart, p.y, segW, 5);
+                ctx.strokeStyle = '#14110e';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(segStart, p.y);
+                ctx.lineTo(f.x, p.y);
+                ctx.stroke();
+              }
+              segStart = f.x + f.w;
+            }
+            if (segStart < p.x + p.w) {
+              const segW = p.x + p.w - segStart;
+              ctx.fillStyle = '#75664e';
+              ctx.fillRect(segStart, p.y, segW, 5);
+              ctx.strokeStyle = '#14110e';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(segStart, p.y);
+              ctx.lineTo(p.x + p.w, p.y);
+              ctx.stroke();
+            }
+          }
 
           // Cantos rodados / ripio disperso determinístico y pequeñas matas de coirón al borde
           const step = 36;
@@ -6528,18 +10469,21 @@ export class GameEngine {
           for (let bx = start; bx < end; bx += step) {
             const hash = Math.abs(Math.sin(bx * 0.173) * 1000) % 1;
             const py1 = p.y + 9 + hash * 18;
-            ctx.fillStyle = hash > 0.55 ? 'rgba(148, 136, 118, 0.36)' : 'rgba(90, 84, 76, 0.42)';
-            ctx.beginPath();
-            ctx.ellipse(bx + 8 + hash * 14, py1, 3.2 + hash * 3, 1.8 + hash * 1.1, 0, 0, Math.PI * 2);
-            ctx.fill();
+            const inFordSpan = fords.some((f) => bx >= f.x - 10 && bx <= f.x + f.w + 10);
+            if (!inFordSpan) {
+              ctx.fillStyle = hash > 0.55 ? 'rgba(148, 136, 118, 0.36)' : 'rgba(90, 84, 76, 0.42)';
+              ctx.beginPath();
+              ctx.ellipse(bx + 8 + hash * 14, py1, 3.2 + hash * 3, 1.8 + hash * 1.1, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
             if (hash > 0.35) {
               ctx.fillStyle = 'rgba(22, 18, 14, 0.38)';
               ctx.beginPath();
-              ctx.ellipse(bx + 22, p.y + 24 + (1 - hash) * 20, 4.2, 2, 0.2, 0, Math.PI * 2);
+              ctx.ellipse(bx + 22, p.y + 28 + (1 - hash) * 20, 4.2, 2, 0.2, 0, Math.PI * 2);
               ctx.fill();
             }
-            // Pequeñas matas secas de coirón en el borde (se inclinan con las ráfagas de viento patagónico)
-            if ((Math.floor(bx / step) % 3) === 0) {
+            // Pequeñas matas secas de coirón en el borde (se omiten dentro de los vados hundidos)
+            if (!inFordSpan && (Math.floor(bx / step) % 3) === 0) {
               const gx = bx + 12 + hash * 10;
               const sway =
                 this.windDir *
@@ -6556,6 +10500,35 @@ export class GameEngine {
               ctx.lineTo(gx + 6 + sway * 0.9, p.y - 6 - hash * 3 + drop);
               ctx.stroke();
             }
+          }
+
+          if (this.act.id === 3) {
+            // Terraplén de balasto, durmientes de quebracho y rieles de acero del ramal Puerto Deseado (y = 594..600)
+            const railStart = Math.max(p.x, Math.floor(this.camX / 28) * 28);
+            const railEnd = Math.min(p.x + p.w, this.camX + 1650);
+            ctx.fillStyle = '#4e453b';
+            ctx.fillRect(railStart, p.y + 2, railEnd - railStart, 9);
+            // Durmientes de quebracho
+            ctx.fillStyle = '#33251a';
+            ctx.strokeStyle = '#120d09';
+            ctx.lineWidth = 1;
+            for (let tx = railStart; tx < railEnd; tx += 28) {
+              ctx.fillRect(tx + 4, p.y - 2, 13, 7);
+              ctx.strokeRect(tx + 4, p.y - 2, 13, 7);
+            }
+            // Riel metálico continuo con brillo de acero
+            ctx.fillStyle = '#5c666f';
+            ctx.fillRect(railStart, p.y - 5, railEnd - railStart, 4);
+            ctx.fillStyle = '#9aa6b0';
+            ctx.fillRect(railStart, p.y - 5, railEnd - railStart, 1.5);
+            ctx.strokeStyle = '#14171a';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(railStart, p.y - 5);
+            ctx.lineTo(railEnd, p.y - 5);
+            ctx.moveTo(railStart, p.y - 1);
+            ctx.lineTo(railEnd, p.y - 1);
+            ctx.stroke();
           }
         } else {
           ctx.fillStyle = this.act.palette.ground;
@@ -6620,13 +10593,8 @@ export class GameEngine {
         ctx.stroke();
 
         // Pequeña estiba decorativa de fardos en el rincón sombreado izquierdo (parte del fondo)
-        ctx.fillStyle = '#3c342a';
-        ctx.strokeStyle = '#14110e';
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(p.x + 20, groundY - 34, 34, 16);
-        ctx.strokeRect(p.x + 20, groundY - 34, 34, 16);
-        ctx.fillRect(p.x + 56, groundY - 30, 28, 12);
-        ctx.strokeRect(p.x + 56, groundY - 30, 28, 12);
+        this.drawEditorialBale(ctx, p.x + 20, groundY - 34, 34, 16, { tone: 1, compact: true });
+        this.drawEditorialBale(ctx, p.x + 56, groundY - 30, 28, 12, { tone: 0, compact: true });
 
         // Contorno de tinta del cajón trasero
         ctx.strokeStyle = '#120e0b';
@@ -6742,6 +10710,568 @@ export class GameEngine {
         ctx.moveTo(p.x + p.w - 14, p.y);
         ctx.lineTo(p.x + p.w - 14, p.y - 22);
         ctx.stroke();
+      } else if (p.propStyle === 'train_wagon') {
+        // Vagón ferroviario de carga patagónico (1921) en tinta editorial: listones, riostras en X, bogies y puerta corrediza
+        const groundY = 600;
+        const bodyTop = p.y + 7;
+        const bodyBot = groundY - 22;
+        const bodyH = bodyBot - bodyTop;
+        const ink = '#120e0b';
+
+        // Sombra proyectada sobre el balasto
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.46)';
+        ctx.fillRect(p.x + 6, groundY - 5, p.w - 12, 6);
+
+        // Bastidores de bogies y ballestas de suspensión
+        for (const bx of [p.x + 24, p.x + p.w - 88]) {
+          ctx.fillStyle = '#1d2126';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(bx, groundY - 19, 64, 7);
+          ctx.strokeRect(bx, groundY - 19, 64, 7);
+          ctx.fillStyle = '#2d333a';
+          ctx.fillRect(bx + 18, groundY - 22, 28, 5);
+        }
+
+        // Ruedas ferroviarias de hierro con llanta y cubo
+        for (const wx of [p.x + 36, p.x + 76, p.x + p.w - 76, p.x + p.w - 36]) {
+          ctx.fillStyle = '#24292e';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(wx, groundY - 11, 10.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#6c7780';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(wx, groundY - 11, 6.2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#121518';
+          ctx.beginPath();
+          ctx.arc(wx, groundY - 11, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Viga inferior del chasis, remaches y topes con gancho de acople
+        ctx.fillStyle = '#202428';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(p.x + 3, bodyBot - 2, p.w - 6, 9);
+        ctx.strokeRect(p.x + 3, bodyBot - 2, p.w - 6, 9);
+        ctx.fillStyle = '#363d44';
+        ctx.fillRect(p.x - 8, bodyBot, 11, 5);
+        ctx.strokeRect(p.x - 8, bodyBot, 11, 5);
+        ctx.fillRect(p.x + p.w - 3, bodyBot, 11, 5);
+        ctx.strokeRect(p.x + p.w - 3, bodyBot, 11, 5);
+
+        // Caja de madera envejecida
+        const wagonGrad = ctx.createLinearGradient(0, bodyTop, 0, bodyBot);
+        wagonGrad.addColorStop(0, '#5a402b');
+        wagonGrad.addColorStop(0.55, '#432f1f');
+        wagonGrad.addColorStop(1, '#2b1e14');
+        ctx.fillStyle = wagonGrad;
+        ctx.fillRect(p.x + 7, bodyTop, p.w - 14, bodyH);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.7;
+        ctx.strokeRect(p.x + 7, bodyTop, p.w - 14, bodyH);
+
+        // Tablones verticales con trazo de tinta
+        ctx.strokeStyle = 'rgba(20, 14, 10, 0.58)';
+        ctx.lineWidth = 1;
+        for (let px = p.x + 19; px < p.x + p.w - 14; px += 12) {
+          ctx.beginPath();
+          ctx.moveTo(px, bodyTop + 2);
+          ctx.lineTo(px, bodyBot - 2);
+          ctx.stroke();
+        }
+
+        // Puerta corrediza central + riel superior + cerrojo de hierro
+        const doorW = Math.min(78, p.w * 0.31);
+        const doorX = p.x + p.w * 0.5 - doorW * 0.5;
+        const leftPanelW = doorX - (p.x + 14);
+        const rightPanelX = doorX + doorW + 4;
+        const rightPanelW = p.x + p.w - 14 - rightPanelX;
+
+        // Riostras diagonales en X en ambos paños laterales de madera
+        ctx.strokeStyle = '#2d1f14';
+        ctx.lineWidth = 4;
+        if (leftPanelW > 34) {
+          ctx.beginPath();
+          ctx.moveTo(p.x + 14, bodyTop + 6);
+          ctx.lineTo(doorX - 4, bodyBot - 4);
+          ctx.moveTo(doorX - 4, bodyTop + 6);
+          ctx.lineTo(p.x + 14, bodyBot - 4);
+          ctx.stroke();
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(p.x + 11, bodyTop + 4, leftPanelW + 1, bodyH - 8);
+        }
+        if (rightPanelW > 34) {
+          ctx.strokeStyle = '#2d1f14';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(rightPanelX, bodyTop + 6);
+          ctx.lineTo(p.x + p.w - 14, bodyBot - 4);
+          ctx.moveTo(p.x + p.w - 14, bodyTop + 6);
+          ctx.lineTo(rightPanelX, bodyBot - 4);
+          ctx.stroke();
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(rightPanelX - 2, bodyTop + 4, rightPanelW + 2, bodyH - 8);
+        }
+
+        // Puerta central con tablas y barra pasador
+        ctx.fillStyle = '#38271a';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(doorX, bodyTop + 8, doorW, bodyH - 10);
+        ctx.strokeRect(doorX, bodyTop + 8, doorW, bodyH - 10);
+        ctx.strokeStyle = '#22170f';
+        ctx.lineWidth = 1.1;
+        for (let dpx = doorX + 12; dpx < doorX + doorW - 6; dpx += 12) {
+          ctx.beginPath();
+          ctx.moveTo(dpx, bodyTop + 9);
+          ctx.lineTo(dpx, bodyBot - 3);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#252a30';
+        ctx.fillRect(doorX - 18, bodyTop + 5, doorW + 36, 4.5);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.1;
+        ctx.strokeRect(doorX - 18, bodyTop + 5, doorW + 36, 4.5);
+        ctx.fillStyle = '#1b1f24';
+        ctx.fillRect(doorX + 6, bodyTop + bodyH * 0.56, 14, 5);
+        ctx.strokeRect(doorX + 6, bodyTop + bodyH * 0.56, 14, 5);
+
+        // Inscripción ferroviaria en tiza gastada
+        ctx.fillStyle = 'rgba(232, 220, 198, 0.82)';
+        ctx.font = '700 7.5px "Fraunces", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('F.C. P. DESEADO', p.x + 11 + leftPanelW * 0.5, bodyTop + 22);
+        ctx.font = '600 6.5px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = 'rgba(218, 204, 180, 0.68)';
+        ctx.fillText('N° 418', rightPanelX + rightPanelW * 0.5, bodyTop + 22);
+
+        // Escalerillas laterales de hierro con peldaños
+        for (const lx of [p.x + 11, p.x + p.w - 20]) {
+          ctx.strokeStyle = '#1a1e22';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lx, bodyTop - 2);
+          ctx.lineTo(lx, bodyBot + 4);
+          ctx.moveTo(lx + 8, bodyTop - 2);
+          ctx.lineTo(lx + 8, bodyBot + 4);
+          for (let ry = bodyTop + 10; ry < bodyBot; ry += 13) {
+            ctx.moveTo(lx, ry);
+            ctx.lineTo(lx + 8, ry);
+          }
+          ctx.stroke();
+        }
+
+        // Techo de chapa abovedado al ras de p.y con nervaduras
+        const wRoof = ctx.createLinearGradient(0, p.y, 0, p.y + 9);
+        wRoof.addColorStop(0, '#626d75');
+        wRoof.addColorStop(1, '#343b41');
+        ctx.fillStyle = wRoof;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x - 2, p.y + 8);
+        ctx.lineTo(p.x + 4, p.y + 1);
+        ctx.lineTo(p.x + p.w - 4, p.y + 1);
+        ctx.lineTo(p.x + p.w + 2, p.y + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(22, 26, 30, 0.5)';
+        ctx.lineWidth = 1;
+        for (let rx = p.x + 16; rx < p.x + p.w - 10; rx += 18) {
+          ctx.beginPath();
+          ctx.moveTo(rx, p.y + 1);
+          ctx.lineTo(rx, p.y + 8);
+          ctx.stroke();
+        }
+      } else if (p.propStyle === 'train_locomotive') {
+        // Locomotora a vapor 1921 (tren militar del 10° de Caballería) con ténder de carbón, caldera remachada, farol, barredor y bielas
+        const groundY = 600;
+        const bodyBot = groundY - 24;
+        const ink = '#0e0c0a';
+
+        ctx.fillStyle = 'rgba(10, 9, 8, 0.5)';
+        ctx.fillRect(p.x + 8, groundY - 5, p.w - 14, 6);
+
+        // 1) Ténder acoplado de carbón (izquierda: p.x + 4 .. p.x + 86)
+        const tenderX = p.x + 4;
+        const tenderW = 82;
+        const tenderTop = p.y + 28;
+        ctx.fillStyle = '#252a30';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(tenderX, tenderTop, tenderW, bodyBot - tenderTop);
+        ctx.strokeRect(tenderX, tenderTop, tenderW, bodyBot - tenderTop);
+        // Cenefa superior del ténder y carga irregular de carbón
+        ctx.fillStyle = '#383f47';
+        ctx.fillRect(tenderX - 2, tenderTop - 3, tenderW + 4, 5);
+        ctx.strokeRect(tenderX - 2, tenderTop - 3, tenderW + 4, 5);
+        ctx.fillStyle = '#17181a';
+        ctx.beginPath();
+        ctx.moveTo(tenderX + 6, tenderTop - 3);
+        ctx.lineTo(tenderX + 20, tenderTop - 13);
+        ctx.lineTo(tenderX + 44, tenderTop - 15);
+        ctx.lineTo(tenderX + 66, tenderTop - 10);
+        ctx.lineTo(tenderX + tenderW - 4, tenderTop - 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Letrero militar en el ténder
+        ctx.fillStyle = 'rgba(228, 214, 188, 0.78)';
+        ctx.font = '700 7.5px "Fraunces", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('10° CAB. · F.C.P.D.', tenderX + tenderW * 0.5, tenderTop + 26);
+
+        // Pasarela / pasamano que conecta el ténder con el techo de la cabina al ras de p.y
+        ctx.fillStyle = '#32383f';
+        ctx.fillRect(p.x, p.y, 94, 6);
+        ctx.strokeRect(p.x, p.y, 94, 6);
+
+        // 2) Cabina del maquinista (p.x + 90 .. p.x + 172)
+        const cabX = p.x + 90;
+        const cabW = 82;
+        ctx.fillStyle = '#23282e';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.7;
+        ctx.fillRect(cabX, p.y + 7, cabW, bodyBot - (p.y + 7));
+        ctx.strokeRect(cabX, p.y + 7, cabW, bodyBot - (p.y + 7));
+        // Ventana repartida con suave brillo cálido de la caldera
+        const winX = cabX + 18;
+        const winY = p.y + 20;
+        ctx.fillStyle = '#2d2318';
+        ctx.fillRect(winX, winY, 38, 26);
+        const fireGrad = ctx.createRadialGradient(winX + 19, winY + 22, 2, winX + 19, winY + 14, 24);
+        fireGrad.addColorStop(0, 'rgba(232, 162, 72, 0.72)');
+        fireGrad.addColorStop(1, 'rgba(120, 68, 28, 0.25)');
+        ctx.fillStyle = fireGrad;
+        ctx.fillRect(winX + 2, winY + 2, 34, 22);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(winX, winY, 38, 26);
+        ctx.beginPath();
+        ctx.moveTo(winX + 19, winY);
+        ctx.lineTo(winX + 19, winY + 26);
+        ctx.stroke();
+
+        // Alero del techo de la cabina en p.y
+        ctx.fillStyle = '#404850';
+        ctx.fillRect(cabX - 6, p.y, cabW + 10, 8);
+        ctx.strokeRect(cabX - 6, p.y, cabW + 10, 8);
+
+        // 3) Caldera cilíndrica remachada + pasarela superior transitable en p.y
+        const boilerX = cabX + cabW;
+        const boilerW = p.x + p.w - boilerX - 28;
+        const boilerTop = p.y + 23;
+        const boilerH = bodyBot - boilerTop - 10;
+        const boilerGrad = ctx.createLinearGradient(0, boilerTop, 0, boilerTop + boilerH);
+        boilerGrad.addColorStop(0, '#515a63');
+        boilerGrad.addColorStop(0.35, '#333940');
+        boilerGrad.addColorStop(0.8, '#1e2226');
+        boilerGrad.addColorStop(1, '#121518');
+        ctx.fillStyle = boilerGrad;
+        ctx.fillRect(boilerX, boilerTop, boilerW, boilerH);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.7;
+        ctx.strokeRect(boilerX, boilerTop, boilerW, boilerH);
+
+        // Zunchos de bronce y remaches
+        ctx.fillStyle = '#a38243';
+        for (const bx of [boilerX + 28, boilerX + 76, boilerX + 124]) {
+          if (bx < boilerX + boilerW - 20) {
+            ctx.fillRect(bx, boilerTop, 4, boilerH);
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(bx, boilerTop, 4, boilerH);
+          }
+        }
+        // Domo de vapor con aro de bronce + arenero
+        ctx.fillStyle = '#282e35';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(boilerX + 52, boilerTop, 14, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#a38243';
+        ctx.fillRect(boilerX + 41, boilerTop - 3, 22, 3);
+
+        // Pasarela superior continua al ras de p.y con baranda fina de hierro
+        ctx.fillStyle = '#363c42';
+        ctx.fillRect(boilerX, p.y, boilerW, 7);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(boilerX, p.y, boilerW, 7);
+        ctx.strokeStyle = '#68737d';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(boilerX, p.y + 13);
+        ctx.lineTo(boilerX + boilerW - 8, p.y + 13);
+        ctx.stroke();
+
+        // 4) Chimenea acampanada frontal + humo al viento
+        const stackX = boilerX + boilerW - 32;
+        ctx.fillStyle = '#1b1f24';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(stackX + 2, boilerTop);
+        ctx.lineTo(stackX - 2, p.y - 8);
+        ctx.lineTo(stackX + 22, p.y - 8);
+        ctx.lineTo(stackX + 18, boilerTop);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#353c44';
+        ctx.fillRect(stackX - 4, p.y - 12, 28, 5);
+        ctx.strokeRect(stackX - 4, p.y - 12, 28, 5);
+
+        for (let s = 0; s < 4; s++) {
+          const t = (this.worldTime * 0.55 + s * 0.25) % 1;
+          ctx.fillStyle = `rgba(188, 192, 196, ${(1 - t) * 0.28})`;
+          ctx.beginPath();
+          ctx.arc(stackX + 8 - t * 52, p.y - 19 - t * 34, 7 + t * 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Farol delantero con haz de luz suave
+        const lampX = boilerX + boilerW + 2;
+        const lampY = boilerTop + 6;
+        const beamGrad = ctx.createLinearGradient(lampX + 6, lampY, lampX + 90, lampY + 14);
+        beamGrad.addColorStop(0, 'rgba(244, 196, 108, 0.36)');
+        beamGrad.addColorStop(1, 'rgba(244, 196, 108, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(lampX + 6, lampY - 2);
+        ctx.lineTo(lampX + 94, lampY - 14);
+        ctx.lineTo(lampX + 94, lampY + 24);
+        ctx.lineTo(lampX + 6, lampY + 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#2c3138';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.3;
+        ctx.fillRect(lampX - 4, lampY - 5, 10, 12);
+        ctx.strokeRect(lampX - 4, lampY - 5, 10, 12);
+        ctx.fillStyle = '#f2c15e';
+        ctx.fillRect(lampX + 4, lampY - 3, 3, 8);
+
+        // Chasis rojo óxido, cilindro de vapor y barredor frontal
+        ctx.fillStyle = '#4e221e';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(p.x + 4, bodyBot - 7, p.w - 22, 12);
+        ctx.strokeRect(p.x + 4, bodyBot - 7, p.w - 22, 12);
+        ctx.fillStyle = '#2d333a';
+        ctx.fillRect(boilerX + boilerW - 34, bodyBot - 16, 26, 18);
+        ctx.strokeRect(boilerX + boilerW - 34, bodyBot - 16, 26, 18);
+
+        // Barredor frontal con barrotes
+        ctx.fillStyle = '#252a30';
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w - 26, bodyBot - 4);
+        ctx.lineTo(p.x + p.w, groundY - 2);
+        ctx.lineTo(p.x + p.w - 26, groundY - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Ruedas del ténder y grandes ruedas motrices con rayos y biela metálica
+        const wheels = [
+          { x: tenderX + 22, r: 10.5, driver: false },
+          { x: tenderX + 58, r: 10.5, driver: false },
+          { x: cabX + 38, r: 12.5, driver: false },
+          { x: boilerX + 26, r: 17, driver: true },
+          { x: boilerX + 68, r: 17, driver: true },
+          { x: boilerX + 110, r: 17, driver: true },
+          { x: boilerX + 148, r: 11, driver: false },
+        ];
+        for (const w of wheels) {
+          ctx.fillStyle = '#1b1f24';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(w.x, groundY - w.r, w.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = w.driver ? '#84463f' : '#657078';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(w.x, groundY - w.r, w.r - 4.5, 0, Math.PI * 2);
+          ctx.stroke();
+          if (w.driver) {
+            ctx.strokeStyle = '#4e565e';
+            ctx.lineWidth = 1.2;
+            for (let a = 0; a < 4; a++) {
+              const ang = (a * Math.PI) / 4;
+              ctx.beginPath();
+              ctx.moveTo(w.x + Math.cos(ang) * (w.r - 5), groundY - w.r + Math.sin(ang) * (w.r - 5));
+              ctx.lineTo(w.x - Math.cos(ang) * (w.r - 5), groundY - w.r - Math.sin(ang) * (w.r - 5));
+              ctx.stroke();
+            }
+          }
+        }
+        // Biela metálica que une las 3 ruedas motrices
+        ctx.fillStyle = '#9aa4ad';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(boilerX + 22, groundY - 19, 96, 4.5);
+        ctx.strokeRect(boilerX + 22, groundY - 19, 96, 4.5);
+      } else if (p.propStyle === 'station_tehuelches') {
+        // Estación ferroviaria de Tehuelches (1921): andén de durmientes, chapa y madera gastada, galería con postes y ménsulas, techo acanalado y cartel enmarcado
+        const groundY = 600;
+        const bodyTop = p.y + 18;
+        const bodyH = groundY - bodyTop;
+        const ink = '#120e0b';
+
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.36)';
+        ctx.fillRect(p.x - 8, groundY - 4, p.w + 16, 6);
+
+        // Chimenea discreta detrás del techo (sin interferir visualmente con la pisada en p.y)
+        ctx.fillStyle = '#4b3b30';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(p.x + p.w - 58, p.y - 16, 16, 18);
+        ctx.strokeRect(p.x + p.w - 58, p.y - 16, 16, 18);
+        ctx.fillStyle = '#2d241e';
+        ctx.fillRect(p.x + p.w - 60, p.y - 19, 20, 4);
+        ctx.strokeRect(p.x + p.w - 60, p.y - 19, 20, 4);
+
+        // Cuerpo principal con zócalo de piedra/madera y chapa acanalada vertical
+        const wallGrad = ctx.createLinearGradient(0, bodyTop, 0, groundY);
+        wallGrad.addColorStop(0, '#4c4338');
+        wallGrad.addColorStop(0.55, '#3b3329');
+        wallGrad.addColorStop(1, '#2b241d');
+        ctx.fillStyle = wallGrad;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.7;
+        ctx.fillRect(p.x + 12, bodyTop, p.w - 24, bodyH - 10);
+        ctx.strokeRect(p.x + 12, bodyTop, p.w - 24, bodyH - 10);
+
+        // Chapa vertical acanalada y listones en la fachada
+        ctx.strokeStyle = 'rgba(20, 16, 12, 0.45)';
+        ctx.lineWidth = 1;
+        for (let vx = p.x + 22; vx < p.x + p.w - 16; vx += 10) {
+          ctx.beginPath();
+          ctx.moveTo(vx, bodyTop + 2);
+          ctx.lineTo(vx, groundY - 12);
+          ctx.stroke();
+        }
+
+        // Puerta ferroviaria con montante superior
+        ctx.fillStyle = '#1d1712';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(p.x + 42, groundY - 76, 36, 64);
+        ctx.strokeRect(p.x + 42, groundY - 76, 36, 64);
+        ctx.fillStyle = '#6a4d32';
+        ctx.fillRect(p.x + 45, groundY - 73, 30, 12);
+        ctx.strokeRect(p.x + 45, groundY - 73, 30, 12);
+
+        // Ventanas repartidas de boletería con luz tenue cálida interior (sin rectángulos naranjas planos)
+        for (const wx of [p.x + 114, p.x + 188]) {
+          const wy = groundY - 68;
+          ctx.fillStyle = '#251e18';
+          ctx.fillRect(wx, wy, 42, 30);
+          const winGlow = ctx.createRadialGradient(wx + 21, wy + 15, 2, wx + 21, wy + 15, 26);
+          winGlow.addColorStop(0, 'rgba(226, 172, 86, 0.56)');
+          winGlow.addColorStop(1, 'rgba(130, 86, 38, 0.16)');
+          ctx.fillStyle = winGlow;
+          ctx.fillRect(wx + 2, wy + 2, 38, 26);
+          ctx.strokeStyle = '#5c4632';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(wx + 21, wy);
+          ctx.lineTo(wx + 21, wy + 30);
+          ctx.moveTo(wx, wy + 15);
+          ctx.lineTo(wx + 42, wy + 15);
+          ctx.stroke();
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(wx, wy, 42, 30);
+        }
+
+        // Postes frontales de la galería y ménsulas diagonales de madera
+        const galleryPosts = [p.x + 10, p.x + 96, p.x + p.w - 16];
+        for (const gpx of galleryPosts) {
+          ctx.fillStyle = '#58422f';
+          ctx.fillRect(gpx, bodyTop, 6, bodyH - 12);
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.3;
+          ctx.strokeRect(gpx, bodyTop, 6, bodyH - 12);
+          ctx.strokeStyle = '#473525';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(gpx + 6, bodyTop + 16);
+          ctx.lineTo(gpx + 18, bodyTop + 2);
+          ctx.stroke();
+        }
+
+        // Andén de durmientes de quebracho apoyado en el suelo
+        ctx.fillStyle = '#543f2c';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(p.x - 8, groundY - 12, p.w + 16, 12);
+        ctx.strokeRect(p.x - 8, groundY - 12, p.w + 16, 12);
+        ctx.strokeStyle = '#2c2016';
+        ctx.lineWidth = 1.1;
+        for (let dx = p.x + 6; dx < p.x + p.w; dx += 18) {
+          ctx.beginPath();
+          ctx.moveTo(dx, groundY - 12);
+          ctx.lineTo(dx, groundY);
+          ctx.stroke();
+        }
+
+        // Techo de chapa acanalada gris-azulada con alero y óxido (ras de p.y)
+        const roofGrad = ctx.createLinearGradient(0, p.y, 0, p.y + 18);
+        roofGrad.addColorStop(0, '#72808a');
+        roofGrad.addColorStop(0.55, '#4c5760');
+        roofGrad.addColorStop(1, '#333b42');
+        ctx.fillStyle = roofGrad;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x - 8, p.y + 18);
+        ctx.lineTo(p.x + 6, p.y);
+        ctx.lineTo(p.x + p.w - 6, p.y);
+        ctx.lineTo(p.x + p.w + 8, p.y + 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#6f4b34';
+        ctx.fillRect(p.x + 42, p.y + 3, 44, 8);
+        ctx.strokeStyle = 'rgba(20, 24, 28, 0.52)';
+        ctx.lineWidth = 1;
+        for (let rx = p.x + 12; rx < p.x + p.w - 10; rx += 12) {
+          ctx.beginPath();
+          ctx.moveTo(rx, p.y + 1);
+          ctx.lineTo(rx - 2, p.y + 17);
+          ctx.stroke();
+        }
+
+        // Cartel ferroviario enmarcado "ESTACIÓN TEHUELCHES"
+        const signW = 172;
+        const signX = p.x + p.w * 0.5 - signW * 0.5;
+        const signY = p.y + 21;
+        ctx.fillStyle = '#2d2219';
+        ctx.fillRect(signX - 3, signY - 3, signW + 6, 26);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(signX - 3, signY - 3, signW + 6, 26);
+        ctx.fillStyle = '#ddd1b8';
+        ctx.fillRect(signX, signY, signW, 20);
+        ctx.strokeRect(signX, signY, signW, 20);
+        ctx.fillStyle = '#18130f';
+        ctx.font = '700 9.5px "Fraunces", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ESTACIÓN TEHUELCHES', p.x + p.w * 0.5, signY + 13.5);
       } else if (p.kind === 'balcony' || p.kind === 'roof') {
         ctx.fillStyle = this.act.palette.platform;
         ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -6885,43 +11415,26 @@ export class GameEngine {
     }
 
     if (style === 'wool_bales') {
-      // Pila baja de fardos de lana prensada en arpillera apoyados sobre el ripio
-      ctx.fillStyle = 'rgba(12, 10, 8, 0.34)';
+      // Pila baja de fardos prensados de pasto/lana en tinta artesanal apoyados sobre el suelo (hitbox exacto)
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.38)';
       ctx.beginPath();
       ctx.ellipse(p.x + p.w / 2, groundY - 1, p.w * 0.49, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const rowH = p.h / 2;
       const halfW = p.w / 2;
-      const drawBale = (bx: number, by: number, bw: number, bh: number, shade: string) => {
-        ctx.fillStyle = shade;
-        ctx.strokeStyle = '#17120e';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(bx + 1, by + 1, bw - 2, bh - 2, 5);
-        ctx.fill();
-        ctx.stroke();
-        // Zunchos de hierro/alambre
-        ctx.strokeStyle = '#2d261f';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(bx + bw * 0.27, by + 1);
-        ctx.lineTo(bx + bw * 0.27, by + bh - 1);
-        ctx.moveTo(bx + bw * 0.73, by + 1);
-        ctx.lineTo(bx + bw * 0.73, by + bh - 1);
-        ctx.stroke();
-        // Marca de estancia en rojo gastado
-        ctx.fillStyle = 'rgba(138, 42, 34, 0.55)';
-        ctx.fillRect(bx + bw * 0.41, by + bh * 0.38, bw * 0.18, 4);
-      };
+      this.drawEditorialBale(ctx, p.x + 1, groundY - rowH, halfW - 2, rowH, { tone: 1, stamp: 'S.C.' });
+      this.drawEditorialBale(ctx, p.x + halfW + 1, groundY - rowH, halfW - 2, rowH, { tone: 0 });
 
-      drawBale(p.x, groundY - rowH, halfW, rowH, '#78664c');
-      drawBale(p.x + halfW, groundY - rowH, halfW, rowH, '#6c5b43');
-      drawBale(p.x, p.y, halfW, rowH, '#8c785b');
-      drawBale(p.x + halfW, p.y, halfW, rowH, '#806e53');
+      // Sombra de contacto entre la fila inferior y la fila superior de fardos
+      ctx.fillStyle = 'rgba(14, 10, 7, 0.36)';
+      ctx.fillRect(p.x + 4, p.y + rowH - 2, p.w - 8, 4.5);
+
+      this.drawEditorialBale(ctx, p.x + 2, p.y, halfW - 3, rowH, { tone: 2, stamp: 'I' });
+      this.drawEditorialBale(ctx, p.x + halfW + 1, p.y, halfW - 2, rowH, { tone: 1 });
     } else if (style === 'dock_crates') {
-      // Cajones de madera rústica del muelle de Río Gallegos apoyados en el suelo
-      ctx.fillStyle = 'rgba(12, 10, 8, 0.34)';
+      // Cajones de madera de época (1920) con tablones horizontales, marco y travesaño diagonal con espesor
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.38)';
       ctx.beginPath();
       ctx.ellipse(p.x + p.w / 2, groundY - 1, p.w * 0.49, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -6930,28 +11443,12 @@ export class GameEngine {
       const cw = p.w / cols;
       for (let i = 0; i < cols; i++) {
         const cx = p.x + i * cw;
-        ctx.fillStyle = i === 0 ? '#5c432b' : '#4f3924';
-        ctx.strokeStyle = '#15100c';
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(cx + 1, p.y + 4, cw - 2, p.h - 4);
-        ctx.strokeRect(cx + 1, p.y + 4, cw - 2, p.h - 4);
-        // Tablas horizontales y cruceta diagonal
-        ctx.strokeStyle = '#2d2014';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(cx + 5, p.y + 8);
-        ctx.lineTo(cx + cw - 5, groundY - 4);
-        ctx.moveTo(cx + cw - 5, p.y + 8);
-        ctx.lineTo(cx + 5, groundY - 4);
-        ctx.stroke();
-        ctx.strokeRect(cx + 5, p.y + 8, cw - 10, p.h - 12);
+        this.drawEditorialCrate(ctx, cx + 1, p.y, cw - 2, p.h, {
+          tone: i,
+          diagDir: i % 2 === 0 ? 1 : -1,
+          stamp: i === 0 ? 'F.C.' : undefined,
+        });
       }
-      // Tapa superior de tablones al ras de p.y
-      ctx.fillStyle = '#7c5d3f';
-      ctx.strokeStyle = '#14100c';
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(p.x, p.y, p.w, 6);
-      ctx.strokeRect(p.x, p.y, p.w, 6);
     } else if (style === 'cart') {
       // Wooden delivery / rural cargo cart with burlap sacks & spoked wheels
       ctx.fillStyle = 'rgba(12, 10, 8, 0.32)';
@@ -7002,44 +11499,114 @@ export class GameEngine {
       drawWheel(p.x + 28, groundY - wheelR, wheelR);
       drawWheel(p.x + p.w - 28, groundY - wheelR, wheelR);
     } else if (style === 'kiosk') {
-      // 1909 Buenos Aires green wrought-iron corner newspaper kiosk with flat awning roof at p.y
-      ctx.fillStyle = '#1c2f28';
-      ctx.strokeStyle = '#0e1411';
-      ctx.lineWidth = 1.6;
+      // Quiosco de diarios porteño artesanal (madera oscura, molduras de chapa/zinc, remates de hierro y diarios colgados)
+      const ink = '#120e0b';
+      ctx.fillStyle = 'rgba(12, 10, 8, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(p.x + p.w / 2, groundY - 1, p.w * 0.48, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Casilla principal en madera teñida oscura y zócalo inferior tablerado
+      ctx.fillStyle = '#332216';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.7;
       ctx.fillRect(p.x + 8, p.y + 10, p.w - 16, p.h - 10);
       ctx.strokeRect(p.x + 8, p.y + 10, p.w - 16, p.h - 10);
 
-      // Lower wooden wainscoting
-      ctx.fillStyle = '#2d2017';
-      ctx.fillRect(p.x + 10, groundY - 26, p.w - 20, 26);
-      ctx.strokeRect(p.x + 10, groundY - 26, p.w - 20, 26);
-
-      // Lit newsstand counter window
-      ctx.fillStyle = '#3a2b1c';
-      ctx.fillRect(p.x + 18, p.y + 22, p.w - 36, 30);
-      const glow = ctx.createLinearGradient(p.x + 18, p.y + 22, p.x + 18, p.y + 52);
-      glow.addColorStop(0, 'rgba(232, 184, 100, 0.52)');
-      glow.addColorStop(1, 'rgba(180, 120, 50, 0.14)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(p.x + 20, p.y + 24, p.w - 40, 26);
-
-      // Hanging newspapers & broadsheets ("La Protesta" / dailies)
-      ctx.fillStyle = '#dfd5be';
-      for (let nx = p.x + 22; nx < p.x + p.w - 28; nx += 24) {
-        ctx.fillRect(nx, p.y + 30, 16, 20);
-        ctx.fillStyle = '#5c4f41';
-        ctx.fillRect(nx + 2, p.y + 33, 12, 2);
-        ctx.fillRect(nx + 2, p.y + 38, 10, 1.5);
-        ctx.fillStyle = '#dfd5be';
+      // Zócalo inferior con tableros moldurados
+      ctx.fillStyle = '#473120';
+      ctx.fillRect(p.x + 10, groundY - 25, p.w - 20, 25);
+      ctx.strokeRect(p.x + 10, groundY - 25, p.w - 20, 25);
+      for (let tx = p.x + 16; tx < p.x + p.w - 28; tx += 28) {
+        ctx.fillStyle = '#352316';
+        ctx.fillRect(tx, groundY - 21, 20, 17);
+        ctx.strokeStyle = '#1e130c';
+        ctx.lineWidth = 1.1;
+        ctx.strokeRect(tx, groundY - 21, 20, 17);
       }
 
-      // Flat climbable metal roof cornice flush with p.y + scalloped awning trim
-      ctx.fillStyle = '#384b44';
-      ctx.fillRect(p.x, p.y, p.w, 12);
-      ctx.strokeRect(p.x, p.y, p.w, 12);
-      ctx.fillStyle = '#a32828';
-      for (let ax = p.x + 4; ax < p.x + p.w - 8; ax += 14) {
-        ctx.fillRect(ax, p.y + 12, 10, 5);
+      // Pilares esquineros con remates de hierro
+      ctx.fillStyle = '#261910';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(p.x + 7, p.y + 10, 8, p.h - 10);
+      ctx.strokeRect(p.x + 7, p.y + 10, 8, p.h - 10);
+      ctx.fillRect(p.x + p.w - 15, p.y + 10, 8, p.h - 10);
+      ctx.strokeRect(p.x + p.w - 15, p.y + 10, 8, p.h - 10);
+
+      // Vidriera abierta con interior cálido, alambre y diarios de época colgados
+      ctx.fillStyle = '#221912';
+      ctx.fillRect(p.x + 18, p.y + 18, p.w - 36, 28);
+      ctx.strokeRect(p.x + 18, p.y + 18, p.w - 36, 28);
+
+      ctx.strokeStyle = '#6f6458';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 18, p.y + 22);
+      ctx.lineTo(p.x + p.w - 18, p.y + 22);
+      ctx.stroke();
+
+      for (let nx = p.x + 22; nx < p.x + p.w - 28; nx += 22) {
+        ctx.fillStyle = '#e3d8c1';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(nx, p.y + 22, 16, 21);
+        ctx.strokeRect(nx, p.y + 22, 16, 21);
+        ctx.fillStyle = '#a82b24';
+        ctx.fillRect(nx + 2, p.y + 24, 12, 2.6);
+        ctx.fillStyle = '#473c31';
+        ctx.fillRect(nx + 2, p.y + 28, 12, 1.4);
+        ctx.fillRect(nx + 2, p.y + 31, 9, 1.3);
+        ctx.fillRect(nx + 2, p.y + 34, 11, 1.3);
+        ctx.fillRect(nx + 2, p.y + 37, 8, 1.3);
+      }
+
+      // Mostrador rebatible con ménsulas de hierro
+      ctx.fillStyle = '#5c412a';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(p.x + 14, groundY - 27, p.w - 28, 4);
+      ctx.strokeRect(p.x + 14, groundY - 27, p.w - 28, 4);
+
+      // Techo moldurado de chapa/zinc flush en p.y con nervaduras y crestería de hierro
+      const zincGrad = ctx.createLinearGradient(0, p.y, 0, p.y + 12);
+      zincGrad.addColorStop(0, '#6c777f');
+      zincGrad.addColorStop(0.6, '#485258');
+      zincGrad.addColorStop(1, '#2f363b');
+      ctx.fillStyle = zincGrad;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(p.x - 2, p.y, p.w + 4, 11);
+      ctx.strokeRect(p.x - 2, p.y, p.w + 4, 11);
+
+      ctx.strokeStyle = '#21262a';
+      ctx.lineWidth = 1.1;
+      for (let rx = p.x + 8; rx < p.x + p.w - 4; rx += 12) {
+        ctx.beginPath();
+        ctx.moveTo(rx, p.y + 1);
+        ctx.lineTo(rx, p.y + 10);
+        ctx.stroke();
+      }
+
+      // Volutas/escuadras de hierro bajo el alero y remate superior central
+      ctx.strokeStyle = '#181412';
+      ctx.lineWidth = 1.4;
+      for (const bx of [p.x + 10, p.x + p.w - 10]) {
+        ctx.beginPath();
+        ctx.arc(bx, p.y + 14, 4, 0, Math.PI);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#1f2326';
+      ctx.fillRect(p.x + p.w / 2 - 22, p.y - 5, 44, 5);
+      ctx.strokeRect(p.x + p.w / 2 - 22, p.y - 5, 44, 5);
+      for (const fx of [p.x + 4, p.x + p.w / 2, p.x + p.w - 4]) {
+        ctx.beginPath();
+        ctx.moveTo(fx, p.y);
+        ctx.lineTo(fx, p.y - 7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(fx, p.y - 8, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
     } else if (style === 'wagon') {
       // Closed 1909 Buenos Aires delivery van / tram coach body blocked across the avenue
@@ -7140,6 +11707,158 @@ export class GameEngine {
 
   private renderGates(ctx: CanvasRenderingContext2D): void {
     for (const g of this.gates) {
+      if (this.act.id === 4 && g.id === 'gate4_reten') {
+        const groundY = g.y + g.h;
+        const ink = '#120e0b';
+        ctx.save();
+
+        // 1. Carpa militar de lona del 10° de Caballería junto a la fogata del retén (x ~ 13055)
+        const tentX = g.x - 340;
+        const tentW = 128;
+        const tentH = 82;
+        const peakX = tentX + tentW * 0.5;
+        const peakY = groundY - tentH;
+
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(peakX, groundY - 1, tentW * 0.56, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Vientos y estacas de carpa
+        ctx.strokeStyle = '#33271d';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(tentX + 8, groundY - 18);
+        ctx.lineTo(tentX - 10, groundY);
+        ctx.moveTo(tentX + tentW - 8, groundY - 18);
+        ctx.lineTo(tentX + tentW + 10, groundY);
+        ctx.stroke();
+
+        // Lona verde oliva militar desgastada
+        ctx.fillStyle = '#474c39';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.65;
+        ctx.beginPath();
+        ctx.moveTo(tentX, groundY);
+        ctx.lineTo(tentX + 12, groundY - 22);
+        ctx.lineTo(peakX, peakY);
+        ctx.lineTo(tentX + tentW - 12, groundY - 22);
+        ctx.lineTo(tentX + tentW, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cara lateral en sombra
+        ctx.fillStyle = '#333829';
+        ctx.beginPath();
+        ctx.moveTo(peakX, peakY);
+        ctx.lineTo(tentX + tentW - 12, groundY - 22);
+        ctx.lineTo(tentX + tentW, groundY);
+        ctx.lineTo(peakX + 18, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Abertura oscura de la carpa y cajón de munición dentro
+        ctx.fillStyle = '#181713';
+        ctx.beginPath();
+        ctx.moveTo(peakX - 24, groundY);
+        ctx.lineTo(peakX, peakY + 18);
+        ctx.lineTo(peakX + 20, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#5a432b';
+        ctx.fillRect(peakX - 11, groundY - 18, 22, 18);
+        ctx.strokeRect(peakX - 11, groundY - 18, 22, 18);
+
+        // Cumbrera de madera y remate cálido
+        ctx.strokeStyle = '#6f7559';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(tentX + 13, groundY - 22);
+        ctx.lineTo(peakX, peakY + 1);
+        ctx.stroke();
+
+        // 2. Barrera / tranquera alta de troncos del retén fronterizo
+        const postBaseX = g.x + 2;
+        const postW = 11;
+        const postTop = groundY - 152;
+        ctx.fillStyle = 'rgba(12, 10, 8, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(g.x + g.w / 2, groundY - 1, 36, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Poste principal de tronco grueso y puntal lateral
+        ctx.fillStyle = '#473422';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.65;
+        ctx.fillRect(postBaseX, postTop, postW, groundY - postTop);
+        ctx.strokeRect(postBaseX, postTop, postW, groundY - postTop);
+        ctx.fillRect(g.x + g.w - 4, postTop + 26, 8, groundY - (postTop + 26));
+        ctx.strokeRect(g.x + g.w - 4, postTop + 26, 8, groundY - (postTop + 26));
+
+        // Farol tenue de campaña colgado del poste
+        const lanternGlow = 0.28 + Math.sin(this.worldTime * 6.5) * 0.06;
+        ctx.fillStyle = `rgba(232, 168, 72, ${lanternGlow})`;
+        ctx.beginPath();
+        ctx.arc(postBaseX - 5, postTop + 22, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f2b852';
+        ctx.fillRect(postBaseX - 8, postTop + 17, 6, 9);
+        ctx.strokeRect(postBaseX - 8, postTop + 17, 6, 9);
+
+        if (!g.open) {
+          // Dos troncos horizontales altos cerrando el paso (imposibles de saltar a caballo)
+          for (const barY of [groundY - 118, groundY - 72]) {
+            ctx.fillStyle = '#5c432b';
+            ctx.beginPath();
+            ctx.roundRect(g.x - 18, barY, g.w + 46, 14, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Franjas de retén militar (rojo lacre y crema envejecido)
+            ctx.fillStyle = '#b4302a';
+            ctx.fillRect(g.x - 10, barY + 2, 12, 10);
+            ctx.fillStyle = '#dfd2bc';
+            ctx.fillRect(g.x + 8, barY + 2, 12, 10);
+            ctx.fillStyle = '#b4302a';
+            ctx.fillRect(g.x + 26, barY + 2, 12, 10);
+          }
+
+          // Cruceta diagonal de troncos impidiendo pasar por debajo
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 7.5;
+          ctx.beginPath();
+          ctx.moveTo(g.x - 12, groundY - 10);
+          ctx.lineTo(g.x + g.w + 20, groundY - 110);
+          ctx.stroke();
+          ctx.strokeStyle = '#6c5035';
+          ctx.lineWidth = 4.4;
+          ctx.beginPath();
+          ctx.moveTo(g.x - 12, groundY - 10);
+          ctx.lineTo(g.x + g.w + 20, groundY - 110);
+          ctx.stroke();
+        } else {
+          // Barrera levadiza alzada en diagonal cuando ya fue abierta
+          ctx.save();
+          ctx.translate(postBaseX + 5, groundY - 112);
+          ctx.rotate(-0.82);
+          ctx.fillStyle = '#5c432b';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-12, -7, g.w + 44, 13, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+        continue;
+      }
+
       if (g.open) continue;
       ctx.save();
       ctx.fillStyle = '#1b1d21';
@@ -7165,23 +11884,15 @@ export class GameEngine {
       ctx.save();
       ctx.strokeStyle = '#120e0b';
       ctx.lineWidth = 1.4;
-      if (this.isFlyerAct) {
-        ctx.fillStyle = '#efe3cb';
-        ctx.fillRect(ls.x - 9, ls.y - 8, 18, 8);
-        ctx.strokeRect(ls.x - 9, ls.y - 8, 18, 8);
-        ctx.fillStyle = '#c82828';
-        ctx.fillRect(ls.x - 2, ls.y - 8, 4, 8);
-      } else {
-        ctx.fillStyle = '#8b8075';
-        ctx.beginPath();
-        ctx.ellipse(ls.x - 5, ls.y - 4, 5.5, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(ls.x + 5, ls.y - 4, 5, 3.8, 0.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.fillStyle = '#8b8075';
+      ctx.beginPath();
+      ctx.ellipse(ls.x - 5, ls.y - 4, 5.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(ls.x + 5, ls.y - 4, 5, 3.8, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
       ctx.fillStyle = `rgba(224, 159, 62, ${glow})`;
       ctx.beginPath();
@@ -7293,30 +12004,19 @@ export class GameEngine {
         }
         ctx.strokeStyle = '#120e0b';
         ctx.lineWidth = 1.5;
-        if (this.isFlyerAct) {
-          ctx.fillStyle = '#efe3cb';
-          ctx.fillRect(inter.x + 4, inter.y + 18, 26, 15);
-          ctx.strokeRect(inter.x + 4, inter.y + 18, 26, 15);
-          ctx.fillRect(inter.x + 7, inter.y + 12, 20, 7);
-          ctx.strokeRect(inter.x + 7, inter.y + 12, 20, 7);
-          ctx.fillStyle = '#c82828';
-          ctx.fillRect(inter.x + 15, inter.y + 12, 4, 21);
-          this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, inter.y - 4, '#e09f3e');
-        } else {
-          const stones = [
-            [inter.x + 10, inter.y + 27, 8],
-            [inter.x + 23, inter.y + 27, 8],
-            [inter.x + 16, inter.y + 17, 7],
-          ];
-          stones.forEach(([sx, sy, r]) => {
-            ctx.fillStyle = '#82776c';
-            ctx.beginPath();
-            ctx.arc(sx, sy, r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          });
-          this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, inter.y - 4, '#d7cbb9');
-        }
+        const stones = [
+          [inter.x + 10, inter.y + 27, 8],
+          [inter.x + 23, inter.y + 27, 8],
+          [inter.x + 16, inter.y + 17, 7],
+        ];
+        stones.forEach(([sx, sy, r]) => {
+          ctx.fillStyle = '#82776c';
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+        this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, inter.y - 4, '#d7cbb9');
       } else if (inter.kind === 'bomb_stash') {
         if (this.hasBomb) {
           ctx.restore();
@@ -7565,79 +12265,33 @@ export class GameEngine {
           ctx.lineTo(poleX - 6, 569);
           ctx.stroke();
         }
-      } else if (inter.kind === 'fusebox') {
-        const sabotaged = this.activatedIds.has(inter.id);
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.5;
-        // Steel conduit & breaker cabinet mounted on prison pier
-        ctx.fillStyle = '#252d36';
-        ctx.fillRect(inter.x + 13, inter.y, 8, inter.h);
-        ctx.strokeRect(inter.x + 13, inter.y, 8, inter.h);
-        ctx.fillStyle = sabotaged ? '#1f2328' : '#33404f';
-        ctx.fillRect(inter.x + 4, inter.y + 10, inter.w - 8, 28);
-        ctx.strokeRect(inter.x + 4, inter.y + 10, inter.w - 8, 28);
-        // Copper knife switch & status lamp
-        ctx.strokeStyle = sabotaged ? '#58626e' : '#d99b38';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(inter.x + 17, inter.y + 28);
-        ctx.lineTo(inter.x + (sabotaged ? 26 : 12), inter.y + 17);
-        ctx.stroke();
-        ctx.fillStyle = sabotaged ? '#3c424a' : '#f2c15a';
-        ctx.beginPath();
-        ctx.arc(inter.x + inter.w / 2, inter.y + 14, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        if (!sabotaged) {
-          this.drawFloatingBeacon(
-            ctx,
-            inter.x + inter.w / 2,
-            inter.y - 4,
-            this.hasEscapeMap ? '#7ad3f0' : '#e09f3e'
-          );
-        }
       } else if (inter.kind === 'historic_object') {
         const activated = this.activatedIds.has(inter.id);
         ctx.strokeStyle = '#120e0b';
         ctx.lineWidth = 1.5;
-        if (inter.id === 'hist3_map') {
-          // Workshop table with unrolled Beagle nautical chart & compass
-          ctx.fillStyle = '#473425';
-          ctx.fillRect(inter.x + 3, inter.y + 24, inter.w - 6, inter.h - 24);
-          ctx.strokeRect(inter.x + 3, inter.y + 24, inter.w - 6, inter.h - 24);
-          ctx.fillStyle = activated ? '#b8a991' : '#e8dac0';
-          ctx.fillRect(inter.x + 6, inter.y + 12, inter.w - 12, 16);
-          ctx.strokeRect(inter.x + 6, inter.y + 12, inter.w - 12, 16);
-          // Coastline ink sketch & crimson route X
-          ctx.strokeStyle = '#334d66';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(inter.x + 9, inter.y + 21);
-          ctx.quadraticCurveTo(inter.x + 19, inter.y + 16, inter.x + 30, inter.y + 22);
-          ctx.stroke();
-          ctx.fillStyle = '#c82828';
-          ctx.fillRect(inter.x + 25, inter.y + 16, 4, 4);
+        if (inter.id === 'hist3_camp') {
+          // Mesa de madera y cartel del campamento de carreros (ramal de Deseado, dic. 1921)
+          const baseY = inter.y + inter.h;
+          ctx.fillStyle = '#473423';
+          ctx.fillRect(inter.x + 8, baseY - 26, 6, 26);
+          ctx.strokeRect(inter.x + 8, baseY - 26, 6, 26);
+          ctx.fillRect(inter.x + inter.w - 14, baseY - 26, 6, 26);
+          ctx.strokeRect(inter.x + inter.w - 14, baseY - 26, 6, 26);
+          ctx.fillStyle = '#5d432c';
+          ctx.fillRect(inter.x + 2, baseY - 30, inter.w - 4, 6);
+          ctx.strokeRect(inter.x + 2, baseY - 30, inter.w - 4, 6);
+
+          // Planillas de carreros y farol encendido sobre la mesa
+          ctx.fillStyle = activated ? '#a99a82' : '#ebe0c8';
+          ctx.fillRect(inter.x + 8, baseY - 36, 24, 7);
+          ctx.strokeRect(inter.x + 8, baseY - 36, 24, 7);
+          ctx.fillStyle = '#25292d';
+          ctx.fillRect(inter.x + inter.w - 19, baseY - 42, 8, 12);
+          ctx.strokeRect(inter.x + inter.w - 19, baseY - 42, 8, 12);
+          ctx.fillStyle = '#f2b84b';
+          ctx.fillRect(inter.x + inter.w - 17, baseY - 39, 4, 6);
           if (!activated) {
-            this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, inter.y - 6, '#e8b964');
-          }
-        } else if (inter.id === 'hist3_coat') {
-          // Wooden peg rack with folded Ushuaia warden greatcoat
-          ctx.fillStyle = '#4f3926';
-          ctx.fillRect(inter.x + 16, inter.y + 6, 6, inter.h - 6);
-          ctx.strokeRect(inter.x + 16, inter.y + 6, 6, inter.h - 6);
-          if (!activated) {
-            ctx.fillStyle = '#1f2d3d';
-            ctx.beginPath();
-            ctx.moveTo(inter.x + 7, inter.y + 14);
-            ctx.lineTo(inter.x + 31, inter.y + 14);
-            ctx.lineTo(inter.x + 34, inter.y + 42);
-            ctx.lineTo(inter.x + 4, inter.y + 42);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#e0b864';
-            ctx.fillRect(inter.x + 17, inter.y + 20, 3, 3);
-            ctx.fillRect(inter.x + 17, inter.y + 28, 3, 3);
-            this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, inter.y - 6, '#8fb8de');
+            this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, baseY - 52, '#e09f3e');
           }
         } else if (inter.id === 'hist2_convenio') {
           // Cartelera rural de madera clavada en el ripio con el convenio de febrero 1921 rasgado y lista negra patronal
@@ -7693,6 +12347,68 @@ export class GameEngine {
           ctx.fillRect(inter.x + 30, inter.y + 30, 8, 1.5);
           if (!activated) {
             this.drawFloatingBeacon(ctx, cx, inter.y - 8, '#e09f3e');
+          }
+        } else if (inter.id === 'hist4_bando') {
+          // Tablero de madera en Estancia La Anita con la proclama oficial militar de rendición (dic. 1921)
+          const baseY = inter.y + inter.h;
+          const cx = inter.x + inter.w / 2;
+          ctx.fillStyle = '#3b2b1d';
+          ctx.fillRect(inter.x + 8, inter.y + 42, 6, baseY - (inter.y + 42));
+          ctx.strokeRect(inter.x + 8, inter.y + 42, 6, baseY - (inter.y + 42));
+          ctx.fillRect(inter.x + inter.w - 14, inter.y + 42, 6, baseY - (inter.y + 42));
+          ctx.strokeRect(inter.x + inter.w - 14, inter.y + 42, 6, baseY - (inter.y + 42));
+          ctx.fillStyle = '#4e3926';
+          ctx.fillRect(inter.x + 2, inter.y + 6, inter.w - 4, 42);
+          ctx.strokeRect(inter.x + 2, inter.y + 6, inter.w - 4, 42);
+          ctx.fillStyle = '#38281b';
+          ctx.fillRect(inter.x, inter.y + 2, inter.w, 6);
+          ctx.strokeRect(inter.x, inter.y + 2, inter.w, 6);
+          // Papel de proclama oficial
+          ctx.fillStyle = activated ? '#a69a84' : '#efe3cb';
+          ctx.fillRect(inter.x + 11, inter.y + 12, inter.w - 22, 30);
+          ctx.strokeRect(inter.x + 11, inter.y + 12, inter.w - 22, 30);
+          ctx.fillStyle = '#181411';
+          ctx.fillRect(inter.x + 15, inter.y + 16, inter.w - 30, 2.5);
+          ctx.fillRect(inter.x + 15, inter.y + 21, inter.w - 34, 1.5);
+          ctx.fillRect(inter.x + 15, inter.y + 25, inter.w - 30, 1.5);
+          ctx.fillRect(inter.x + 15, inter.y + 29, inter.w - 36, 1.5);
+          // Sello militar lacrado
+          ctx.fillStyle = '#a82622';
+          ctx.beginPath();
+          ctx.arc(cx + 6, inter.y + 36, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          if (!activated) {
+            this.drawFloatingBeacon(ctx, cx, inter.y - 8, '#e09f3e');
+          }
+        } else if (inter.id === 'hist4_sobreviviente') {
+          // Peón sobreviviente oculto detrás de unas rocas bajas en los corrales exteriores
+          const baseY = inter.y + inter.h;
+          const cx = inter.x + inter.w / 2;
+          ctx.fillStyle = '#4c463f';
+          ctx.beginPath();
+          ctx.moveTo(inter.x - 6, baseY);
+          ctx.lineTo(inter.x + 4, baseY - 22);
+          ctx.lineTo(inter.x + 22, baseY - 25);
+          ctx.lineTo(inter.x + 32, baseY - 8);
+          ctx.lineTo(inter.x + 36, baseY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          const survPose = this.computePose({
+            mode: 'crouch',
+            phase: this.worldTime * 1.8,
+          });
+          this.drawRotoscopedHuman(ctx, cx + 8, baseY, -1, survPose, {
+            coat: '#3f352b',
+            coatHighlight: '#5c4d3e',
+            trousers: '#1f1914',
+            hat: '#181310',
+            hatStyle: 'cap',
+            scarf: '#b82924',
+            rimColor: activated ? '#9c8a78' : '#e09f3e',
+          });
+          if (!activated) {
+            this.drawFloatingBeacon(ctx, cx + 6, baseY - 56, '#e09f3e');
           }
         } else if (!activated) {
           // Fallen wooden pole & red/black FORA banner on pavement
@@ -7912,24 +12628,10 @@ export class GameEngine {
         ctx.fill();
 
         // Fardos de lana apilados dentro del portón
-        const drawInnerBale = (ix: number, iy: number, iw: number, ih: number, col: string) => {
-          ctx.fillStyle = col;
-          ctx.strokeStyle = '#17120e';
-          ctx.lineWidth = 1.1;
-          ctx.fillRect(ix, iy, iw, ih);
-          ctx.strokeRect(ix, iy, iw, ih);
-          ctx.strokeStyle = 'rgba(42, 32, 22, 0.55)';
-          ctx.beginPath();
-          ctx.moveTo(ix + iw * 0.32, iy);
-          ctx.lineTo(ix + iw * 0.32, iy + ih);
-          ctx.moveTo(ix + iw * 0.68, iy);
-          ctx.lineTo(ix + iw * 0.68, iy + ih);
-          ctx.stroke();
-        };
-        drawInnerBale(doorX + 6, baseY - 19, 28, 18, '#8d7d62');
-        drawInnerBale(doorX + 36, baseY - 19, 30, 18, '#7c6d54');
-        drawInnerBale(doorX + 12, baseY - 35, 28, 16, '#9a8a6e');
-        drawInnerBale(doorX + 41, baseY - 33, 24, 14, '#84745a');
+        this.drawEditorialBale(ctx, doorX + 6, baseY - 19, 28, 18, { tone: 2, compact: true });
+        this.drawEditorialBale(ctx, doorX + 36, baseY - 19, 30, 18, { tone: 1, compact: true });
+        this.drawEditorialBale(ctx, doorX + 12, baseY - 35, 28, 16, { tone: 0, compact: true });
+        this.drawEditorialBale(ctx, doorX + 41, baseY - 33, 24, 14, { tone: 2, compact: true });
 
         // Marco del portón y hoja corrediza desplazada a la izquierda
         ctx.strokeStyle = '#120e0b';
@@ -8098,270 +12800,103 @@ export class GameEngine {
           ctx.restore();
           continue;
         }
-        // Aguada / bebedero rural de madera y chapa para descansar el caballo en la estepa
         const baseY = inter.y + inter.h;
         const cx = inter.x + inter.w / 2;
         const cooling = (this.horse?.troughCooldowns[inter.id] ?? 0) > 0;
 
-        ctx.fillStyle = 'rgba(12, 10, 8, 0.28)';
-        ctx.beginPath();
-        ctx.ellipse(cx, baseY - 1, inter.w * 0.56, 4.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Pequeño caño/bomba de molino rural a la izquierda
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.5;
-        ctx.fillStyle = '#3d464d';
-        ctx.fillRect(inter.x - 4, baseY - 46, 6, 46);
-        ctx.strokeRect(inter.x - 4, baseY - 46, 6, 46);
-        ctx.fillRect(inter.x + 1, baseY - 38, 12, 4);
-        ctx.strokeRect(inter.x + 1, baseY - 38, 12, 4);
-        // Goteo sutil de agua
-        const dropY = baseY - 34 + ((this.worldTime * 36) % 14);
-        ctx.fillStyle = 'rgba(142, 202, 230, 0.72)';
-        ctx.fillRect(inter.x + 11, dropY, 2, 4);
-
-        // Fardo chico de pasto seco al costado derecho
-        ctx.fillStyle = '#9a8452';
-        ctx.fillRect(inter.x + inter.w - 10, baseY - 17, 22, 17);
-        ctx.strokeRect(inter.x + inter.w - 10, baseY - 17, 22, 17);
-        ctx.strokeStyle = '#4a3820';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(inter.x + inter.w - 3, baseY - 17);
-        ctx.lineTo(inter.x + inter.w - 3, baseY);
-        ctx.moveTo(inter.x + inter.w + 5, baseY - 17);
-        ctx.lineTo(inter.x + inter.w + 5, baseY);
-        ctx.stroke();
-
-        // Batea de madera con sunchos de hierro y agua brillante
-        const tx = inter.x + 4;
-        const tw = inter.w - 14;
-        const ty = baseY - 22;
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.5;
-        ctx.fillStyle = '#4e3824';
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx + tw, ty);
-        ctx.lineTo(tx + tw - 4, baseY);
-        ctx.lineTo(tx + 4, baseY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        // Sunchos de hierro
-        ctx.fillStyle = '#252a30';
-        ctx.fillRect(tx + 2, ty + 6, tw - 4, 2.5);
-        ctx.fillRect(tx + 3, ty + 14, tw - 6, 2.5);
-        // Superficie de agua con reflejo del cielo
-        ctx.fillStyle = cooling ? '#527080' : '#6ca6c1';
-        ctx.fillRect(tx + 3, ty - 2, tw - 6, 4);
-        ctx.fillStyle = 'rgba(244, 232, 206, 0.45)';
-        const shimmer = Math.sin(this.worldTime * 3.2 + inter.x) * 4;
-        ctx.fillRect(tx + tw * 0.35 + shimmer, ty - 1, 10, 1.5);
-      } else if (inter.kind === 'coalition_stop') {
-        const joined = this.coalitionIds.has(inter.id);
-        const isFora = inter.id === 'coal4_fora';
-        const isPs = inter.id === 'coal4_ps';
-        const groundY = inter.y + inter.h;
-        const cx = inter.x + inter.w / 2;
-        const bW = isFora ? 124 : 136;
-        const bH = isFora ? 116 : 124;
-        const bx = cx - bW / 2;
-        const by = groundY - bH;
-
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.6;
-
-        // Stone sidewalk plinth
-        ctx.fillStyle = '#362d27';
-        ctx.fillRect(bx - 4, groundY - 8, bW + 8, 8);
-        ctx.strokeRect(bx - 4, groundY - 8, bW + 8, 8);
-
-        // Main building facade
-        ctx.fillStyle = isFora ? '#352723' : isPs ? '#4f352c' : '#3a2b28';
-        ctx.fillRect(bx, by + 14, bW, bH - 22);
-        ctx.strokeRect(bx, by + 14, bW, bH - 22);
-
-        // Subtle brick/plaster texture & pilasters
-        ctx.fillStyle = isFora ? '#261b18' : isPs ? '#3b261f' : '#2b1f1c';
-        ctx.fillRect(bx + 2, by + 16, 7, bH - 24);
-        ctx.fillRect(bx + bW - 9, by + 16, 7, bH - 24);
-
-        // Cornice / roofline (triangle pediment for Casa del Pueblo, flat cornice for FORA/PC)
-        if (isPs) {
-          ctx.fillStyle = '#624338';
+        if (this.act.id === 4) {
+          // Vertiente cordillerana de deshielo entre piedras grises y coirón
+          ctx.fillStyle = 'rgba(12, 14, 16, 0.25)';
           ctx.beginPath();
-          ctx.moveTo(bx - 6, by + 16);
-          ctx.lineTo(cx, by - 4);
-          ctx.lineTo(bx + bW + 6, by + 16);
-          ctx.closePath();
+          ctx.ellipse(cx, baseY - 1, inter.w * 0.62, 5, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = isFora ? '#2a1d19' : '#2d201e';
-          ctx.fillRect(bx - 5, by + 6, bW + 10, 10);
-          ctx.strokeRect(bx - 5, by + 6, bW + 10, 10);
-        }
 
-        // Lit front window (left side) & wooden doorway (right side)
-        const winX = bx + 15;
-        const winY = by + 56;
-        const winW = 42;
-        const winH = 34;
-        ctx.fillStyle = joined ? 'rgba(240, 192, 104, 0.78)' : 'rgba(232, 168, 72, 0.48)';
-        ctx.fillRect(winX, winY, winW, winH);
-        ctx.strokeRect(winX, winY, winW, winH);
-        ctx.strokeStyle = '#1b1410';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(winX + winW / 2, winY);
-        ctx.lineTo(winX + winW / 2, winY + winH);
-        ctx.moveTo(winX, winY + winH / 2);
-        ctx.lineTo(winX + winW, winY + winH / 2);
-        ctx.stroke();
-
-        // Entrance doorway
-        const doorX = bx + bW - 48;
-        const doorY = groundY - 62;
-        ctx.fillStyle = '#241712';
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(doorX, doorY, 32, 54);
-        ctx.strokeRect(doorX, doorY, 32, 54);
-        ctx.fillStyle = joined ? 'rgba(240, 192, 104, 0.55)' : 'rgba(224, 159, 62, 0.28)';
-        ctx.fillRect(doorX + 5, doorY + 6, 22, 18);
-
-        if (isFora) {
-          // Red & black FORA lintel sign + waving diagonal flag
-          ctx.fillStyle = '#191413';
-          ctx.fillRect(bx + 8, by + 22, bW - 16, 22);
-          ctx.strokeRect(bx + 8, by + 22, bW - 16, 22);
-          ctx.fillStyle = '#b42323';
-          ctx.fillRect(bx + 10, by + 24, bW - 20, 4);
-          ctx.fillStyle = '#f3ece2';
-          ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('COMITÉ PRO-PRESOS', cx, by + 35);
-          ctx.fillStyle = '#e09f3e';
-          ctx.font = '700 7px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('F.O.R.A.', cx, by + 42);
-
-          // Small waving red-black flag on left cornice pole
-          const wave = Math.sin(this.worldTime * 4.6) * 2.5;
-          ctx.strokeStyle = '#14100d';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(bx + 6, by + 16);
-          ctx.lineTo(bx - 12, by - 8);
-          ctx.stroke();
-          ctx.fillStyle = '#c82828';
-          ctx.beginPath();
-          ctx.moveTo(bx - 12, by - 8);
-          ctx.lineTo(bx + 12, by - 10 + wave);
-          ctx.lineTo(bx + 10, by + 4 + wave);
-          ctx.lineTo(bx - 6, by + 2);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#151211';
-          ctx.beginPath();
-          ctx.moveTo(bx - 6, by + 2);
-          ctx.lineTo(bx + 12, by - 10 + wave);
-          ctx.lineTo(bx + 10, by + 4 + wave);
-          ctx.closePath();
-          ctx.fill();
-        } else if (isPs) {
-          // Prominent "CASA DEL PUEBLO" signboard + Partido Socialista sub-banner
-          ctx.fillStyle = '#241814';
-          ctx.fillRect(bx + 7, by + 21, bW - 14, 26);
-          ctx.strokeStyle = '#e09f3e';
-          ctx.lineWidth = 1.2;
-          ctx.strokeRect(bx + 7, by + 21, bW - 14, 26);
-          ctx.fillStyle = '#f6ede0';
-          ctx.font = '700 9.5px "Fraunces", Georgia, serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('CASA DEL PUEBLO', cx, by + 34);
-          ctx.fillStyle = '#e26b5b';
-          ctx.font = '700 6.5px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('PARTIDO SOCIALISTA', cx, by + 43);
-        } else {
-          // Partido Comunista: Signboard + painted wall pintada + waving crimson flag
-          ctx.fillStyle = '#8f1b20';
-          ctx.fillRect(bx + 8, by + 21, bW - 16, 22);
+          // Espejo de agua fría de deshielo
+          ctx.fillStyle = cooling ? '#4f6b7a' : '#659cb8';
           ctx.strokeStyle = '#120e0b';
-          ctx.lineWidth = 1.3;
-          ctx.strokeRect(bx + 8, by + 21, bW - 16, 22);
-          ctx.fillStyle = '#f5ece1';
-          ctx.font = '700 8.5px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('PARTIDO COMUNISTA', cx, by + 33);
-          ctx.fillStyle = '#f2c15a';
-          ctx.font = '700 6.5px "Plus Jakarta Sans", sans-serif';
-          ctx.fillText('SOCORRO ROJO · 1918', cx, by + 41);
-
-          // Painted wall mural ("pintada") on lower masonry beside the window
-          ctx.fillStyle = '#d8cec0';
-          ctx.fillRect(bx + 12, groundY - 30, 50, 17);
-          ctx.fillStyle = '#b42025';
-          ctx.font = '700 6.5px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('¡LIBERTAD!', bx + 37, groundY - 19);
-
-          // Waving crimson Partido Comunista banner flying from facade pole
-          const wave = Math.sin(this.worldTime * 4.8 + 1.2) * 3;
-          ctx.strokeStyle = '#14100d';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(bx + bW - 8, by + 20);
-          ctx.lineTo(bx + bW + 14, by - 8);
+          ctx.ellipse(cx, baseY - 4, inter.w * 0.52, 7.5, 0, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#b81d24';
-          ctx.lineWidth = 1.2;
+
+          // Brillo del agua
+          ctx.fillStyle = 'rgba(235, 244, 248, 0.55)';
+          const shimmer = Math.sin(this.worldTime * 3.4 + inter.x) * 6;
+          ctx.fillRect(cx - 10 + shimmer, baseY - 6, 14, 1.8);
+
+          // Piedras cordilleranas rodeando la vertiente
+          const rocks: Array<[number, number, number, number]> = [
+            [inter.x - 4, baseY - 7, 11, 7],
+            [inter.x + 9, baseY - 11, 8, 6],
+            [inter.x + inter.w - 10, baseY - 9, 10, 7],
+            [inter.x + inter.w + 3, baseY - 6, 8, 5],
+          ];
+          for (const [rx, ry, rw, rh] of rocks) {
+            ctx.fillStyle = '#5c5b57';
+            ctx.beginPath();
+            ctx.ellipse(rx, ry, rw, rh, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          // Aguada / bebedero rural de madera y chapa para descansar el caballo en la estepa
+          ctx.fillStyle = 'rgba(12, 10, 8, 0.28)';
           ctx.beginPath();
-          ctx.moveTo(bx + bW + 14, by - 8);
-          ctx.quadraticCurveTo(bx + bW - 2, by - 11 + wave, bx + bW - 18, by - 7 - wave);
-          ctx.lineTo(bx + bW - 15, by + 11 - wave);
-          ctx.lineTo(bx + bW + 9, by + 6);
+          ctx.ellipse(cx, baseY - 1, inter.w * 0.56, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pequeño caño/bomba de molino rural a la izquierda
+          ctx.strokeStyle = '#120e0b';
+          ctx.lineWidth = 1.5;
+          ctx.fillStyle = '#3d464d';
+          ctx.fillRect(inter.x - 4, baseY - 46, 6, 46);
+          ctx.strokeRect(inter.x - 4, baseY - 46, 6, 46);
+          ctx.fillRect(inter.x + 1, baseY - 38, 12, 4);
+          ctx.strokeRect(inter.x + 1, baseY - 38, 12, 4);
+          // Goteo sutil de agua
+          const dropY = baseY - 34 + ((this.worldTime * 36) % 14);
+          ctx.fillStyle = 'rgba(142, 202, 230, 0.72)';
+          ctx.fillRect(inter.x + 11, dropY, 2, 4);
+
+          // Fardo chico de pasto seco al costado derecho
+          ctx.fillStyle = '#9a8452';
+          ctx.fillRect(inter.x + inter.w - 10, baseY - 17, 22, 17);
+          ctx.strokeRect(inter.x + inter.w - 10, baseY - 17, 22, 17);
+          ctx.strokeStyle = '#4a3820';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(inter.x + inter.w - 3, baseY - 17);
+          ctx.lineTo(inter.x + inter.w - 3, baseY);
+          ctx.moveTo(inter.x + inter.w + 5, baseY - 17);
+          ctx.lineTo(inter.x + inter.w + 5, baseY);
+          ctx.stroke();
+
+          // Batea de madera con sunchos de hierro y agua brillante
+          const tx = inter.x + 4;
+          const tw = inter.w - 14;
+          const ty = baseY - 22;
+          ctx.strokeStyle = '#120e0b';
+          ctx.lineWidth = 1.5;
+          ctx.fillStyle = '#4e3824';
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(tx + tw, ty);
+          ctx.lineTo(tx + tw - 4, baseY);
+          ctx.lineTo(tx + 4, baseY);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
-          // Gold star & PC emblem on the flag
-          ctx.fillStyle = '#f4c65d';
-          ctx.beginPath();
-          ctx.arc(bx + bW - 1, by - 1 + wave * 0.2, 2.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Joined status seal badge
-        if (joined) {
-          ctx.fillStyle = '#1f3626';
-          ctx.strokeStyle = '#78b889';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.roundRect(cx - 32, by - 18, 64, 15, 3);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#9ce0ae';
-          ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('ADHESIÓN ✓', cx, by - 8);
-        }
-
-        // Standing ally figure (Salvadora / PS / PC delegate) in front of the local
-        const pose = this.computePose({ mode: 'idle', phase: this.worldTime * 2 + inter.x * 0.01 });
-        this.drawRotoscopedHuman(ctx, doorX + 16, groundY, -1, pose, {
-          coat: isFora ? '#4a242b' : isPs ? '#2d2420' : '#2a1d1c',
-          coatHighlight: isFora ? '#733a44' : isPs ? '#4a3c35' : '#4a2e2c',
-          trousers: '#161312',
-          hat: isFora ? '#261418' : isPs ? '#1c1816' : '#181414',
-          hatStyle: isFora ? 'cloche' : isPs ? 'bowler' : 'cap',
-          scarf: isFora || !isPs ? '#c82828' : null,
-          rimColor: joined ? '#78b889' : '#e09f3e',
-          skirtHem: isFora,
-        });
-
-        if (!joined) {
-          this.drawFloatingBeacon(ctx, cx, by - 14, '#e09f3e');
+          // Sunchos de hierro
+          ctx.fillStyle = '#252a30';
+          ctx.fillRect(tx + 2, ty + 6, tw - 4, 2.5);
+          ctx.fillRect(tx + 3, ty + 14, tw - 6, 2.5);
+          // Superficie de agua con reflejo del cielo
+          ctx.fillStyle = cooling ? '#527080' : '#6ca6c1';
+          ctx.fillRect(tx + 3, ty - 2, tw - 6, 4);
+          ctx.fillStyle = 'rgba(244, 232, 206, 0.45)';
+          const shimmer = Math.sin(this.worldTime * 3.2 + inter.x) * 4;
+          ctx.fillRect(tx + tw * 0.35 + shimmer, ty - 1, 10, 1.5);
         }
       } else if (inter.kind === 'printing_press') {
         // Local austral de la "SOCIEDAD OBRERA · FORA" (galpón de madera y chapa acanalada)
@@ -8572,209 +13107,90 @@ export class GameEngine {
         ctx.closePath();
         ctx.fill();
       } else if (inter.kind === 'exit_door') {
-        if (inter.id === 'exit4_plaza') {
-          // Open-air Plaza de Mayo rally (mitin): Pirámide de Mayo, wooden tribuna, banner, Salvadora & crowd
+        if (inter.id === 'exit4_hito') {
+          // Hito Fronterizo (ARGENTINA · CHILE) en piedra tallada y pirca andina
           const groundY = inter.y + inter.h;
           const cx = inter.x + inter.w / 2;
-          const ready = this.coalitionIds.size >= 3;
-          const wave = Math.sin(this.worldTime * 4.2) * 3;
+          const ink = '#120e0b';
 
-          ctx.strokeStyle = '#14100d';
-          ctx.lineWidth = 1.6;
-
-          // 1. Pirámide de Mayo silhouette rising behind left side of the rally
-          const pyrX = cx - 122;
-          ctx.fillStyle = '#cfc5b6';
-          ctx.fillRect(pyrX - 24, groundY - 22, 48, 22);
-          ctx.strokeRect(pyrX - 24, groundY - 22, 48, 22);
-          ctx.fillStyle = '#ddd4c6';
-          ctx.fillRect(pyrX - 16, groundY - 64, 32, 42);
-          ctx.strokeRect(pyrX - 16, groundY - 64, 32, 42);
-          ctx.fillStyle = '#e7dfd2';
+          ctx.fillStyle = 'rgba(12, 14, 16, 0.36)';
           ctx.beginPath();
-          ctx.moveTo(pyrX - 11, groundY - 64);
-          ctx.lineTo(pyrX - 5, groundY - 178);
-          ctx.lineTo(pyrX + 5, groundY - 178);
-          ctx.lineTo(pyrX + 11, groundY - 64);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          // Liberty statue silhouette atop the Pirámide
-          ctx.fillStyle = '#bfb4a4';
-          ctx.fillRect(pyrX - 3, groundY - 196, 6, 18);
-          ctx.beginPath();
-          ctx.arc(pyrX, groundY - 199, 3.2, 0, Math.PI * 2);
+          ctx.ellipse(cx, groundY - 1, 56, 6, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // 2. Warm plaza streetlamps flanking the rally
-          for (const lampX of [cx - 165, cx + 150]) {
-            ctx.strokeStyle = '#1c1816';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(lampX, groundY);
-            ctx.lineTo(lampX, groundY - 135);
-            ctx.stroke();
-            ctx.fillStyle = ready ? 'rgba(244, 198, 108, 0.32)' : 'rgba(224, 168, 86, 0.16)';
-            ctx.beginPath();
-            ctx.arc(lampX, groundY - 138, 26, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#f8d58a';
-            ctx.beginPath();
-            ctx.arc(lampX, groundY - 138, 5.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // 3. Tall timber banner poles + stretched protest pasacalle behind the stage
-          const stW = 148;
-          const stH = 26;
-          const stX = cx - stW / 2;
-          const stY = groundY - stH;
-          const bannerY = stY - 108;
-          ctx.strokeStyle = '#2d2018';
-          ctx.lineWidth = 3.2;
-          for (const poleX of [stX + 6, stX + stW - 6]) {
-            ctx.beginPath();
-            ctx.moveTo(poleX, stY);
-            ctx.lineTo(poleX, bannerY - 18);
-            ctx.stroke();
-          }
-
-          // Stretched red-and-black pasacalle "¡LIBERTAD A RADOWITZKY!"
-          ctx.fillStyle = '#9e1c20';
-          ctx.strokeStyle = '#140e0c';
+          // Base de pirca / piedras cordilleranas
+          ctx.strokeStyle = ink;
           ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(stX + 4, bannerY);
-          ctx.quadraticCurveTo(cx, bannerY + 4 + wave * 0.25, stX + stW - 4, bannerY);
-          ctx.lineTo(stX + stW - 4, bannerY + 34);
-          ctx.quadraticCurveTo(cx, bannerY + 38 + wave * 0.25, stX + 4, bannerY + 34);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#181413';
-          ctx.fillRect(stX + 6, bannerY + 2, stW - 12, 4);
-          ctx.fillStyle = '#f6ede0';
-          ctx.font = '700 10px "Fraunces", Georgia, serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('¡LIBERTAD A', cx, bannerY + 18);
-          ctx.fillStyle = '#f2c15a';
-          ctx.font = '700 10.5px "Fraunces", Georgia, serif';
-          ctx.fillText('RADOWITZKY!', cx, bannerY + 30);
-
-          // 4. Timber tribuna / street stage draped in bunting
-          ctx.fillStyle = '#473124';
-          ctx.strokeStyle = '#140f0c';
-          ctx.lineWidth = 1.6;
-          ctx.fillRect(stX, stY, stW, stH);
-          ctx.strokeRect(stX, stY, stW, stH);
-          // Steps on left & right of tribuna
-          ctx.fillStyle = '#38261c';
-          ctx.fillRect(stX - 16, groundY - 13, 16, 13);
-          ctx.strokeRect(stX - 16, groundY - 13, 16, 13);
-          ctx.fillRect(stX + stW, groundY - 13, 16, 13);
-          ctx.strokeRect(stX + stW, groundY - 13, 16, 13);
-          // Front bunting cloth
-          ctx.fillStyle = '#9e1f22';
-          ctx.fillRect(stX + 10, stY + 4, stW - 20, 16);
-          ctx.strokeRect(stX + 10, stY + 4, stW - 20, 16);
-          ctx.fillStyle = '#f3ece2';
-          ctx.font = '700 7.5px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('MITIN · PLAZA DE MAYO', cx, stY + 15);
-
-          // 5. Salvadora Medina Onrubia atop the tribuna welcoming the militant
-          const salvPose = this.computePose({
-            mode: 'idle',
-            phase: this.worldTime * 2.4,
-            hasFlag: false,
-          });
-          this.drawRotoscopedHuman(ctx, cx, stY, -1, salvPose, {
-            coat: '#4a242b',
-            coatHighlight: '#733a44',
-            trousers: '#161312',
-            hat: '#261418',
-            hatStyle: 'cloche',
-            scarf: '#c82828',
-            rimColor: ready ? '#78b889' : '#e09f3e',
-            skirtHem: true,
-          });
-
-          // 6. Gathered workers & campaign flag-bearers around the tribuna
-          const crowdSpecs: Array<{
-            x: number;
-            dir: 1 | -1;
-            coat: string;
-            hatStyle: 'cap' | 'bowler' | 'cloche';
-            flag: 'fora' | 'red' | 'gold' | null;
-          }> = [
-            { x: stX - 44, dir: 1, coat: '#26211e', hatStyle: 'cap', flag: 'fora' },
-            { x: stX - 24, dir: 1, coat: '#2d2320', hatStyle: 'bowler', flag: null },
-            { x: stX + stW + 24, dir: -1, coat: '#2a1d1c', hatStyle: 'cap', flag: 'red' },
-            { x: stX + stW + 46, dir: -1, coat: '#282321', hatStyle: 'cloche', flag: 'gold' },
+          const cairnStones: Array<[number, number, number, number]> = [
+            [cx - 24, groundY - 8, 16, 8],
+            [cx + 22, groundY - 8, 15, 8],
+            [cx, groundY - 10, 22, 10],
+            [cx - 12, groundY - 20, 14, 7],
+            [cx + 12, groundY - 20, 14, 7],
           ];
-          for (const member of crowdSpecs) {
-            const mPose = this.computePose({
-              mode: 'idle',
-              phase: this.worldTime * 2.2 + member.x * 0.03,
-              hasFlag: Boolean(member.flag),
-            });
-            this.drawRotoscopedHuman(ctx, member.x, groundY, member.dir, mPose, {
-              coat: member.coat,
-              coatHighlight: '#463b36',
-              trousers: '#151210',
-              hat: '#181413',
-              hatStyle: member.hatStyle,
-              scarf: member.flag === 'red' || member.flag === 'fora' ? '#b82424' : null,
-              rimColor: ready ? '#e09f3e' : '#9c8a78',
-              skirtHem: member.hatStyle === 'cloche',
-            });
-
-            if (member.flag) {
-              const fx = member.x + member.dir * 10;
-              const fyTop = groundY - 96;
-              ctx.strokeStyle = '#1b1410';
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.moveTo(fx, groundY - 34);
-              ctx.lineTo(fx, fyTop);
-              ctx.stroke();
-              const fw = 28 * member.dir;
-              const w = Math.sin(this.worldTime * 4.8 + member.x) * 2.5;
-              if (member.flag === 'fora') {
-                ctx.fillStyle = '#c82828';
-                ctx.beginPath();
-                ctx.moveTo(fx, fyTop + 2);
-                ctx.lineTo(fx + fw, fyTop + 4 + w);
-                ctx.lineTo(fx + fw * 0.9, fyTop + 18 + w);
-                ctx.lineTo(fx, fyTop + 16);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#151211';
-                ctx.beginPath();
-                ctx.moveTo(fx, fyTop + 16);
-                ctx.lineTo(fx + fw, fyTop + 4 + w);
-                ctx.lineTo(fx + fw * 0.9, fyTop + 18 + w);
-                ctx.closePath();
-                ctx.fill();
-              } else {
-                ctx.fillStyle = member.flag === 'red' ? '#b81d24' : '#c84b28';
-                ctx.beginPath();
-                ctx.moveTo(fx, fyTop + 2);
-                ctx.lineTo(fx + fw, fyTop + 5 + w);
-                ctx.lineTo(fx + fw * 0.92, fyTop + 18 + w);
-                ctx.lineTo(fx, fyTop + 16);
-                ctx.closePath();
-                ctx.fill();
-              }
-            }
+          for (const [rx, ry, rw, rh] of cairnStones) {
+            ctx.fillStyle = '#5a5853';
+            ctx.beginPath();
+            ctx.ellipse(rx, ry, rw, rh, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
           }
 
-          this.drawFloatingBeacon(
-            ctx,
-            cx,
-            bannerY - 26,
-            ready ? '#e09f3e' : '#9c8a78'
-          );
+          // Obelisco de piedra del hito fronterizo
+          ctx.fillStyle = '#8b8882';
+          ctx.beginPath();
+          ctx.moveTo(cx - 17, groundY - 22);
+          ctx.lineTo(cx - 12, inter.y + 18);
+          ctx.lineTo(cx, inter.y + 4);
+          ctx.lineTo(cx + 12, inter.y + 18);
+          ctx.lineTo(cx + 17, groundY - 22);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Sombra de cara derecha en tinta y vetas de piedra tallada
+          ctx.fillStyle = '#65625c';
+          ctx.beginPath();
+          ctx.moveTo(cx, inter.y + 4);
+          ctx.lineTo(cx + 12, inter.y + 18);
+          ctx.lineTo(cx + 17, groundY - 22);
+          ctx.lineTo(cx, groundY - 22);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(18, 14, 11, 0.42)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx - 10, inter.y + 24);
+          ctx.lineTo(cx + 9, inter.y + 24);
+          ctx.moveTo(cx - 14, groundY - 36);
+          ctx.lineTo(cx + 14, groundY - 36);
+          ctx.stroke();
+
+          // Placa de hierro forjado "HITO FRONTERIZO / ARGENTINA · CHILE"
+          ctx.fillStyle = '#24292e';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - 40, inter.y + 34, 80, 26);
+          ctx.strokeRect(cx - 40, inter.y + 34, 80, 26);
+          ctx.fillStyle = '#8b939c';
+          for (const [rx, ry] of [
+            [cx - 37, inter.y + 37],
+            [cx + 35, inter.y + 37],
+            [cx - 37, inter.y + 56],
+            [cx + 35, inter.y + 56],
+          ]) {
+            ctx.fillRect(rx, ry, 2, 2);
+          }
+          ctx.fillStyle = '#f2e6cf';
+          ctx.font = '700 7.2px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('HITO FRONTERIZO', cx, inter.y + 45);
+          ctx.fillStyle = '#e09f3e';
+          ctx.font = '700 6.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText('ARGENTINA  ·  CHILE', cx, inter.y + 55);
+
+          this.drawFloatingBeacon(ctx, cx, inter.y - 12, '#e09f3e');
         } else if (inter.id === 'exit2') {
           // Campamento de cruce en la estepa rumbo a Estación Jaramillo (Acto II · Santa Cruz, 1921)
           const groundY = inter.y + inter.h;
@@ -8884,6 +13300,233 @@ export class GameEngine {
           );
 
           this.drawFloatingBeacon(ctx, cx, groundY - 126, ready ? '#78b889' : '#9c8a78');
+        } else if (inter.id === 'exit3') {
+          // Estación Jaramillo (22 de diciembre de 1921): edificio ferroviario patagónico en tinta editorial con galería, techado a dos aguas y cartel enmarcado
+          const groundY = inter.y + inter.h;
+          const cx = inter.x + inter.w / 2;
+          const ink = '#120e0b';
+
+          ctx.fillStyle = 'rgba(12, 10, 8, 0.38)';
+          ctx.fillRect(inter.x - 14, groundY - 4, inter.w + 28, 6);
+
+          // Chimenea de ladrillo y hierro sobre el ala derecha
+          ctx.fillStyle = '#4e3c30';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(inter.x + inter.w - 64, inter.y - 6, 16, 26);
+          ctx.strokeRect(inter.x + inter.w - 64, inter.y - 6, 16, 26);
+          ctx.fillStyle = '#2c221b';
+          ctx.fillRect(inter.x + inter.w - 67, inter.y - 9, 22, 4);
+          ctx.strokeRect(inter.x + inter.w - 67, inter.y - 9, 22, 4);
+
+          // Cuerpo de madera y chapa vertical acanalada
+          const jWall = ctx.createLinearGradient(0, inter.y + 24, 0, groundY);
+          jWall.addColorStop(0, '#4e4439');
+          jWall.addColorStop(0.55, '#3b3329');
+          jWall.addColorStop(1, '#2b241d');
+          ctx.fillStyle = jWall;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.7;
+          ctx.fillRect(inter.x + 12, inter.y + 24, inter.w - 24, inter.h - 34);
+          ctx.strokeRect(inter.x + 12, inter.y + 24, inter.w - 24, inter.h - 34);
+
+          ctx.strokeStyle = 'rgba(20, 16, 12, 0.42)';
+          ctx.lineWidth = 1;
+          for (let vx = inter.x + 22; vx < inter.x + inter.w - 14; vx += 10) {
+            ctx.beginPath();
+            ctx.moveTo(vx, inter.y + 26);
+            ctx.lineTo(vx, groundY - 12);
+            ctx.stroke();
+          }
+
+          // Techo a dos aguas de chapa acanalada con cenefas y óxido
+          const jRoof = ctx.createLinearGradient(0, inter.y, 0, inter.y + 28);
+          jRoof.addColorStop(0, '#72808a');
+          jRoof.addColorStop(1, '#414b53');
+          ctx.fillStyle = jRoof;
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(inter.x - 6, inter.y + 28);
+          ctx.lineTo(cx, inter.y);
+          ctx.lineTo(inter.x + inter.w + 6, inter.y + 28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#6f4b34';
+          ctx.fillRect(inter.x + 48, inter.y + 18, 42, 6);
+          ctx.strokeStyle = 'rgba(22, 26, 30, 0.48)';
+          ctx.lineWidth = 1;
+          for (let rx = inter.x + 18; rx < inter.x + inter.w - 14; rx += 14) {
+            ctx.beginPath();
+            ctx.moveTo(rx, inter.y + 26);
+            ctx.lineTo(cx + (rx - cx) * 0.45, inter.y + 10);
+            ctx.stroke();
+          }
+
+          // Puerta doble central y ventanas repartidas con suave resplandor cálido interior
+          ctx.fillStyle = '#1b1510';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - 21, groundY - 76, 42, 64);
+          ctx.strokeRect(cx - 21, groundY - 76, 42, 64);
+          ctx.strokeStyle = '#473628';
+          ctx.beginPath();
+          ctx.moveTo(cx, groundY - 75);
+          ctx.lineTo(cx, groundY - 13);
+          ctx.stroke();
+
+          for (const wx of [inter.x + 34, inter.x + inter.w - 78]) {
+            const wy = groundY - 66;
+            ctx.fillStyle = '#241d17';
+            ctx.fillRect(wx, wy, 44, 30);
+            const winGlow = ctx.createRadialGradient(wx + 22, wy + 15, 2, wx + 22, wy + 15, 26);
+            winGlow.addColorStop(0, 'rgba(228, 174, 88, 0.60)');
+            winGlow.addColorStop(1, 'rgba(130, 86, 38, 0.16)');
+            ctx.fillStyle = winGlow;
+            ctx.fillRect(wx + 2, wy + 2, 40, 26);
+            ctx.strokeStyle = '#5c4632';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(wx + 22, wy);
+            ctx.lineTo(wx + 22, wy + 30);
+            ctx.moveTo(wx, wy + 15);
+            ctx.lineTo(wx + 44, wy + 15);
+            ctx.stroke();
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(wx, wy, 44, 30);
+          }
+
+          // Postes frontales de la galería y ménsulas de madera
+          for (const gpx of [inter.x + 10, cx - 34, cx + 28, inter.x + inter.w - 16]) {
+            ctx.fillStyle = '#5a432f';
+            ctx.fillRect(gpx, inter.y + 28, 6, inter.h - 40);
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 1.3;
+            ctx.strokeRect(gpx, inter.y + 28, 6, inter.h - 40);
+            ctx.strokeStyle = '#463424';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.moveTo(gpx + 3, inter.y + 42);
+            ctx.lineTo(gpx + (gpx < cx ? 14 : -11), inter.y + 29);
+            ctx.stroke();
+          }
+
+          // Andén de durmientes de quebracho
+          ctx.fillStyle = '#58422f';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(inter.x - 14, groundY - 12, inter.w + 28, 12);
+          ctx.strokeRect(inter.x - 14, groundY - 12, inter.w + 28, 12);
+          ctx.strokeStyle = '#2d2117';
+          ctx.lineWidth = 1.1;
+          for (let dx = inter.x; dx < inter.x + inter.w; dx += 18) {
+            ctx.beginPath();
+            ctx.moveTo(dx, groundY - 12);
+            ctx.lineTo(dx, groundY);
+            ctx.stroke();
+          }
+
+          // Farol cálido colgante en la galería del andén
+          ctx.fillStyle = '#25292e';
+          ctx.fillRect(cx - 3, groundY - 90, 6, 8);
+          const lampGlow = ctx.createRadialGradient(cx, groundY - 82, 2, cx, groundY - 82, 34);
+          lampGlow.addColorStop(0, 'rgba(242, 192, 92, 0.72)');
+          lampGlow.addColorStop(1, 'rgba(242, 192, 92, 0)');
+          ctx.fillStyle = lampGlow;
+          ctx.beginPath();
+          ctx.arc(cx, groundY - 82, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cartel ferroviario enmarcado "ESTACIÓN JARAMILLO"
+          ctx.fillStyle = '#2d2219';
+          ctx.fillRect(cx - 91, inter.y + 27, 182, 27);
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - 91, inter.y + 27, 182, 27);
+          ctx.fillStyle = '#e4d9c2';
+          ctx.fillRect(cx - 88, inter.y + 30, 176, 21);
+          ctx.strokeRect(cx - 88, inter.y + 30, 176, 21);
+          ctx.fillStyle = '#18130f';
+          ctx.font = '700 10.5px "Fraunces", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('ESTACIÓN JARAMILLO', cx, inter.y + 44);
+
+          this.drawFloatingBeacon(ctx, cx, inter.y - 14, '#e09f3e');
+        } else if (inter.id === 'exit5_comision') {
+          if (this.act5Wave < 4) {
+            ctx.restore();
+            continue;
+          }
+          // Comisión policial armada marchando ordenada desde la calle derecha al terminar la 3.ª tanda
+          const groundY = inter.y + inter.h;
+          const t = Math.max(0, Math.min(1, this.act5CommissionProgress));
+          const easeT = 1 - Math.pow(1 - t, 2);
+          const baseX = inter.x + (1 - easeT) * 460;
+          const arrived = t >= 0.85;
+          const ink = '#120e0b';
+
+          // Farol fijo de la vereda en la esquina derecha
+          const postX = inter.x + inter.w - 8;
+          ctx.fillStyle = '#1c2026';
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(postX - 3, groundY - 122, 6, 122);
+          ctx.strokeRect(postX - 3, groundY - 122, 6, 122);
+          const lampGlow = ctx.createRadialGradient(postX - 10, groundY - 118, 3, postX - 10, groundY - 118, 56);
+          lampGlow.addColorStop(0, 'rgba(232, 178, 86, 0.56)');
+          lampGlow.addColorStop(1, 'rgba(232, 178, 86, 0)');
+          ctx.fillStyle = lampGlow;
+          ctx.beginPath();
+          ctx.arc(postX - 10, groundY - 118, 56, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd584';
+          ctx.beginPath();
+          ctx.arc(postX - 10, groundY - 118, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Comisario al frente + 2 agentes armados bien espaciados (44 px entre sí, sin superponerse)
+          const comPose = this.computePose({
+            mode: t < 0.99 ? 'walk' : 'idle',
+            phase: this.worldTime * (t < 0.99 ? 8 : 1.8),
+          });
+          this.drawRotoscopedHuman(ctx, baseX + 20, groundY, -1, comPose, {
+            coat: '#1e2838',
+            coatHighlight: '#324259',
+            trousers: '#141924',
+            hat: '#131821',
+            hatStyle: 'kepi',
+            scarf: null,
+            rimColor: arrived ? '#e09f3e' : '#8d9ba8',
+            brassButtons: true,
+            mustache: true,
+            baton: true,
+          });
+          for (const [idx, dx] of [64, 108].entries()) {
+            const polPose = this.computePose({
+              mode: t < 0.99 ? 'walk' : 'idle',
+              phase: this.worldTime * (t < 0.99 ? 8 : 2.0) + idx * 1.3,
+              aiming: arrived,
+              aimAngle: -0.04,
+            });
+            this.drawRotoscopedHuman(ctx, baseX + dx, groundY, -1, polPose, {
+              coat: '#1a2333',
+              coatHighlight: '#2c3a52',
+              trousers: '#121822',
+              hat: '#11161f',
+              hatStyle: 'kepi',
+              scarf: null,
+              rimColor: arrived ? '#e09f3e' : '#8d9ba8',
+              rifle: true,
+              aimAngle: -0.04,
+            });
+          }
+          if (arrived) {
+            this.drawFloatingBeacon(ctx, baseX + 20, groundY - 82, '#e09f3e');
+          }
+        } else if (inter.id === 'act6_fitzroy_target') {
+          // Escena y silueta de Fitz Roy 2461 dibujadas en renderAct6FitzRoy
         } else {
           ctx.fillStyle = '#2c2018';
           ctx.fillRect(inter.x, inter.y, inter.w, inter.h);
@@ -8936,8 +13579,99 @@ export class GameEngine {
         ctx.arc(inter.x + 48, inter.y + 20 + bob, 44, 0, Math.PI * 2);
         ctx.fill();
         this.drawFloatingBeacon(ctx, inter.x + inter.w / 2, inter.y - 10, '#e8b964');
+      } else if (inter.kind === 'retreat_signal') {
+        if (this.act3RetreatSignaled) {
+          ctx.restore();
+          continue;
+        }
+        const cx = inter.x + inter.w / 2;
+        const baseY = inter.y + inter.h;
+        const lookDir: 1 | -1 = this.px + PLAYER_W / 2 > cx ? 1 : -1;
+        const pose = this.computePose({
+          mode: this.act3MgCleared ? 'idle' : 'crouch',
+          phase: this.worldTime * 1.9 + cx * 0.01,
+        });
+        this.drawRotoscopedHuman(ctx, cx, baseY, lookDir, pose, {
+          coat: '#4f3f31',
+          coatHighlight: '#6b5542',
+          trousers: '#231c16',
+          hat: '#1b1511',
+          hatStyle: 'cap',
+          scarf: '#b82924',
+          rimColor: this.act3MgCleared ? '#e09f3e' : '#e0aa64',
+        });
+        if (this.act3MgCleared) {
+          this.drawFloatingBeacon(ctx, cx, baseY - 64, '#e09f3e');
+        }
       }
       ctx.restore();
+    }
+
+    if (this.act.id === 3) {
+      // Mata natural de coirón al borde de la Zona 3 junto a la espera del compañero carrero
+      ctx.save();
+      const coironX = 5508;
+      const coironW = 62;
+      const coironH = 48;
+      const coironBaseY = 600;
+      ctx.fillStyle = 'rgba(18, 15, 11, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(coironX + coironW / 2, coironBaseY - 1, coironW * 0.44, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 12; i++) {
+        const t = i / 11;
+        const bx = coironX + 6 + t * (coironW - 12);
+        const archH = Math.sin(t * Math.PI) * 0.45 + 0.55;
+        const bh = coironH * archH * (0.85 + ((i * 5) % 4) * 0.05);
+        const sway = Math.sin(this.worldTime * 3.1 + i * 0.7) * 3.5 - 4;
+        ctx.strokeStyle = i % 3 === 0 ? '#6e5c3a' : i % 2 === 0 ? '#8c7549' : '#574a30';
+        ctx.lineWidth = i % 2 === 0 ? 2.8 : 2.0;
+        ctx.beginPath();
+        ctx.moveTo(bx, coironBaseY);
+        ctx.quadraticCurveTo(bx + sway * 0.5, coironBaseY - bh * 0.58, bx + sway, coironBaseY - bh);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Carreros resguardados agachados detrás del carro volcado (sh3_5) hasta que se despeje la vía
+      if (!this.act3RetreatSignaled) {
+        const sheltered = [
+          { x: 2634, coat: '#4f3f31', dir: 1 as const },
+          { x: 2678, coat: '#5a4938', dir: 1 as const },
+        ];
+        for (const sc of sheltered) {
+          ctx.save();
+          const pose = this.computePose({ mode: 'crouch', phase: this.worldTime * 1.8 + sc.x * 0.01 });
+          this.drawRotoscopedHuman(ctx, sc.x, 600, sc.dir, pose, {
+            coat: sc.coat,
+            coatHighlight: '#6b5542',
+            trousers: '#231c16',
+            hat: '#1b1511',
+            hatStyle: 'cap',
+            scarf: '#b82924',
+            rimColor: '#e0aa64',
+          });
+          ctx.restore();
+        }
+      }
+      for (const r of this.act3RetreatRunners) {
+        ctx.save();
+        const pose = this.computePose({
+          mode: r.crouchedInCover ? 'crouch' : 'run',
+          phase: r.crouchedInCover ? this.worldTime * 1.7 + r.x * 0.01 : r.phase,
+        });
+        this.drawRotoscopedHuman(ctx, r.x, r.y, r.dir, pose, {
+          coat: r.coat,
+          coatHighlight: '#6b5542',
+          trousers: '#231c16',
+          hat: '#1b1511',
+          hatStyle: 'cap',
+          scarf: '#b82924',
+          rimColor: '#78b889',
+        });
+        ctx.restore();
+      }
     }
   }
 
@@ -9099,7 +13833,9 @@ export class GameEngine {
   }
 
   private renderAllies(ctx: CanvasRenderingContext2D): void {
-    const rim = this.act.id === 3 ? '#9fc0dc' : '#e0aa64';
+    const rim = '#e0aa64';
+    const act5Coats = ['#342c3c', '#2c3838', '#422c26', '#2e3342'];
+    const act5Highlights = ['#4e4259', '#425454', '#5c3f37', '#444c61'];
     for (let idx = 0; idx < this.allies.length; idx++) {
       const a = this.allies[idx];
       ctx.save();
@@ -9114,11 +13850,14 @@ export class GameEngine {
         mode,
         phase: a.moving ? a.walkPhase : this.worldTime * 2.3 + idx * 1.1,
         throwTimer: a.throwAnim,
+        meleeTimer: a.meleeAnim,
         hasFlag: a.hasFlag,
       });
 
-      const coat =
-        a.kind === 'prisoner'
+      const isAct5Woman = this.act.id === 5;
+      const coat = isAct5Woman
+        ? act5Coats[idx % act5Coats.length]
+        : a.kind === 'prisoner'
           ? '#39414a'
           : a.kind === 'lookout'
             ? '#473a2c'
@@ -9126,13 +13865,40 @@ export class GameEngine {
 
       this.drawRotoscopedHuman(ctx, a.x, a.y, a.dir, pose, {
         coat,
-        coatHighlight: '#5b4b3d',
-        trousers: '#211c18',
+        coatHighlight: isAct5Woman ? act5Highlights[idx % act5Highlights.length] : '#5b4b3d',
+        trousers: isAct5Woman ? '#1a1518' : '#211c18',
         hat: '#1e1915',
-        hatStyle: a.kind === 'prisoner' ? 'none' : 'cap',
-        scarf: a.rallied && a.kind !== 'prisoner' ? '#c82828' : null,
+        hatStyle: isAct5Woman || a.kind === 'prisoner' ? 'none' : 'cap',
+        hairBun: isAct5Woman,
+        longSkirt: isAct5Woman,
+        broom: isAct5Woman && a.rallied && a.throwAnim <= 0,
+        broomSwing: isAct5Woman && a.meleeAnim > 0.05,
+        scarf: isAct5Woman
+          ? a.rallied
+            ? '#c82828'
+            : '#8b6f5c'
+          : a.rallied && a.kind !== 'prisoner'
+            ? '#c82828'
+            : null,
         rimColor: rim,
       });
+
+      if (isAct5Woman && a.meleeAnim > 0.06 && a.meleeAnim <= 0.24) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (a.meleeAnim - 0.06) / 0.14);
+        ctx.strokeStyle = this.act5DefenseMode === 'frontline' ? '#e09f3e' : '#f3ece2';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(
+          a.x + a.dir * 18,
+          a.y - 38,
+          26,
+          a.dir > 0 ? -0.85 : Math.PI - 0.85,
+          a.dir > 0 ? 0.8 : Math.PI + 0.8
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (a.hasFlag) {
         const poleX = a.x + a.dir * 13;
@@ -9167,11 +13933,16 @@ export class GameEngine {
         ctx.fill();
       }
 
-      if (!a.rallied) {
+      if (!a.rallied && !a.dispersing && !a.id.startsWith('w4_rez')) {
         ctx.fillStyle = '#e09f3e';
         ctx.font = '700 14px "Fraunces", serif';
         ctx.textAlign = 'center';
         ctx.fillText('!', a.x, a.y - 74);
+        if (isAct5Woman && a.displayName && Math.abs(this.px + PLAYER_W / 2 - a.x) < 280) {
+          ctx.fillStyle = 'rgba(243, 236, 226, 0.9)';
+          ctx.font = '600 9.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(a.displayName.split(' ')[0], a.x, a.y - 88);
+        }
       }
 
       ctx.restore();
@@ -9179,13 +13950,43 @@ export class GameEngine {
   }
 
   private renderGuards(ctx: CanvasRenderingContext2D): void {
-    const rim = this.act.id === 3 ? '#9fc0dc' : '#d6a468';
+    const rim = '#d6a468';
 
     for (const g of this.guards) {
       ctx.save();
+      if (g.fleeing) {
+        if (g.fledOffscreen) {
+          ctx.restore();
+          continue;
+        }
+        const fleePose = this.computePose({
+          mode: 'run',
+          phase: g.walkPhase,
+        });
+        fleePose.headTilt = 0.22;
+        fleePose.frontShoulder = -1.55;
+        this.drawRotoscopedHuman(ctx, g.x, g.y, 1, fleePose, {
+          coat: '#424737',
+          coatHighlight: '#5b614b',
+          trousers: '#2c3025',
+          hat: '#353a2c',
+          hatStyle: 'military_cap',
+          scarf: null,
+          rimColor: rim,
+          brassButtons: true,
+          baton: false,
+          lantern: false,
+          shield: false,
+          rifle: false,
+          coatFlow: 3.6,
+        });
+        ctx.restore();
+        continue;
+      }
       if (g.defeated) {
         ctx.globalAlpha = 0.72;
-        ctx.fillStyle = g.kind === 'warden' ? '#243140' : '#1b2433';
+        ctx.fillStyle =
+          g.kind === 'soldier' ? '#34392c' : g.kind === 'warden' ? '#243140' : '#1b2433';
         ctx.strokeStyle = '#100d0b';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -9197,7 +13998,16 @@ export class GameEngine {
       }
 
       const isPatrolling = !g.chasing && !g.alerted && g.stunTimer <= 0;
-      const carryLantern = isPatrolling && this.act.id !== 1 && this.act.id !== 2 && g.kind !== 'liga';
+      const carryLantern =
+        isPatrolling &&
+        this.act.id !== 1 &&
+        this.act.id !== 2 &&
+        this.act.id !== 3 &&
+        this.act.id !== 4 &&
+        this.act.id !== 5 &&
+        this.act.id !== 6 &&
+        !g.offDuty &&
+        g.kind !== 'liga';
 
       if (carryLantern) {
         const coneOriginX = g.x + g.dir * 16;
@@ -9244,29 +14054,55 @@ export class GameEngine {
       });
 
       const isLiga = g.kind === 'liga';
+      const isSoldier = g.kind === 'soldier';
       this.drawRotoscopedHuman(ctx, g.x, g.y, g.dir, pose, {
         coat:
           g.hurtFlash > 0.2
             ? '#a82c2c'
-            : isLiga
-              ? '#232026'
-              : g.kind === 'warden'
-                ? '#273545'
-                : '#1b2638',
-        coatHighlight: isLiga ? '#3d3842' : g.kind === 'warden' ? '#3d5066' : '#2d3f59',
-        trousers: isLiga ? '#19171c' : '#141a24',
-        hat: isLiga ? '#141316' : '#11161f',
-        hatStyle: isLiga ? 'bowler' : 'kepi',
+            : isSoldier
+              ? '#424737'
+              : isLiga
+                ? '#232026'
+                : g.kind === 'warden'
+                  ? '#273545'
+                  : '#1b2638',
+        coatHighlight: isSoldier
+          ? '#5b614b'
+          : isLiga
+            ? '#3d3842'
+            : g.kind === 'warden'
+              ? '#3d5066'
+              : '#2d3f59',
+        trousers: isSoldier ? '#2c3025' : isLiga ? '#19171c' : '#141a24',
+        hat: isSoldier ? '#353a2c' : isLiga ? '#141316' : '#11161f',
+        hatStyle: isSoldier ? 'military_cap' : isLiga ? 'bowler' : 'kepi',
         scarf: null,
         rimColor: isLiga ? '#9bc2e6' : rim,
         armband: isLiga ? 'liga' : null,
-        baton: !carryLantern && !g.isShooter,
+        brassButtons: isSoldier,
+        baton: !carryLantern && !g.isShooter && !g.offDuty,
         lantern: carryLantern,
         shield: g.hasShield,
-        rifle: g.isShooter,
+        rifle: g.isShooter && !g.offDuty,
+        longRifle: isSoldier && g.isShooter && !g.offDuty,
         aimAngle: aimMetrics?.pitch,
         coatFlow: g.chasing ? 3.5 : 0,
       });
+
+      // Telegraph visual de empujón / golpe cuerpo a cuerpo de soldados en Acto Extra I
+      if (g.offDuty && g.attackWindup > 0 && g.stunTimer <= 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(230, 82, 62, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(g.x + g.dir * 12, g.y - 42, 11 + Math.sin(this.worldTime * 24) * 2.5, -0.7, 0.7);
+        ctx.stroke();
+        ctx.fillStyle = '#ffd166';
+        ctx.font = '700 13px "Fraunces", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', g.x, g.y - 74);
+        ctx.restore();
+      }
 
       // Firearm telegraph aim beam (follows diagonal angle up to balconies & scaffolds)
       if (isAiming && aimMetrics) {
@@ -9297,8 +14133,8 @@ export class GameEngine {
         }
       }
 
-      // Golden warden key is only revealed once Simon inspects the clandestine escape map
-      const hasRevealedKey = this.hasEscapeMap && Boolean(g.keyGateId) && !g.keyStolen;
+      // Key indicator (unused in Act III)
+      const hasRevealedKey = this.act.id !== 3 && Boolean(g.keyGateId) && !g.keyStolen;
       if (hasRevealedKey) {
         const keyBob = Math.sin(this.worldTime * 4 + g.x * 0.02) * 2;
         const kx = g.x;
@@ -9410,6 +14246,88 @@ export class GameEngine {
     }
   }
 
+  private renderMountedPatrols(ctx: CanvasRenderingContext2D): void {
+    if ((this.act.id !== 2 && this.act.id !== 4) || this.mountedPatrols.length === 0) return;
+    const groundY = this.act.platforms.find((p) => p.kind === 'ground')?.y ?? 600;
+    const pCenterX = this.px + PLAYER_W / 2;
+
+    for (const mp of this.mountedPatrols) {
+      if (mp.state !== 'chasing' && mp.state !== 'retreating') continue;
+      const spd = Math.abs(mp.vx);
+      let gait: 'idle' | 'trot' | 'gallop' | 'jump' | 'fall' = 'idle';
+      if (mp.jumpOffsetY > 2) {
+        gait = mp.jumpVy >= 0 ? 'jump' : 'fall';
+      } else if (spd > 315) {
+        gait = 'gallop';
+      } else if (spd > 20) {
+        gait = 'trot';
+      }
+      const aimProg = mp.aimTimer > 0 ? 1 - mp.aimTimer / Math.max(0.1, mp.aimTotal) : 0;
+
+      this.drawStylizedHorse(ctx, mp.x, mp.y, mp.dir, {
+        gait,
+        phase: mp.animPhase,
+        idlePhase: mp.idlePhase,
+        tailPhase: mp.tailPhase,
+        pitch: mp.pitch,
+        speedRatio: Math.min(1, spd / 440),
+        withRider: true,
+        windDir: this.windDir,
+        windStrength: this.windStrength,
+        groundY,
+        coatVariant: mp.coatStyle,
+        riderMode: this.act.id === 4 ? 'cavalry' : 'police',
+        policeAimProgress: aimProg,
+      });
+
+      // Telegrafiado visual: destello de mira y línea de puntería sutil a la altura de la cabeza
+      if (mp.aimTimer > 0) {
+        const muzzleX = mp.x + mp.dir * 28;
+        const muzzleY = mp.y - 88;
+        const targetY = this.horse?.mounted ? this.py + STAND_H - 88 : groundY - 48;
+        const targetX = pCenterX + mp.dir * 12;
+        const urgent = aimProg > 0.68;
+
+        ctx.save();
+        ctx.strokeStyle = urgent
+          ? `rgba(235, 76, 60, ${0.32 + aimProg * 0.4})`
+          : `rgba(232, 168, 72, ${0.22 + aimProg * 0.3})`;
+        ctx.lineWidth = urgent ? 1.8 : 1.25;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(muzzleX, muzzleY);
+        ctx.lineTo(targetX, targetY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Destello de mira en la boca de la carabina
+        const glintR = 4 + Math.sin(this.worldTime * 28) * 1.6 + aimProg * 4;
+        ctx.fillStyle = urgent ? 'rgba(255, 110, 82, 0.88)' : 'rgba(248, 210, 120, 0.85)';
+        ctx.beginPath();
+        ctx.arc(muzzleX, muzzleY, glintR * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff3c4';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(muzzleX - glintR, muzzleY);
+        ctx.lineTo(muzzleX + glintR, muzzleY);
+        ctx.moveTo(muzzleX, muzzleY - glintR);
+        ctx.lineTo(muzzleX, muzzleY + glintR);
+        ctx.stroke();
+        ctx.restore();
+      } else if (mp.shotFlashTimer > 0) {
+        const muzzleX = mp.x + mp.dir * 30;
+        const muzzleY = mp.y - 88;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 226, 140, 0.9)';
+        ctx.beginPath();
+        ctx.arc(muzzleX, muzzleY, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   private drawStylizedHorse(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -9427,6 +14345,10 @@ export class GameEngine {
       windStrength: number;
       invulnFlash?: boolean;
       groundY?: number;
+      riderCrouch?: number;
+      coatVariant?: 'bay' | 'dark' | 'tordillo';
+      riderMode?: 'soto' | 'police' | 'cavalry';
+      policeAimProgress?: number;
     }
   ): void {
     const {
@@ -9441,6 +14363,10 @@ export class GameEngine {
       windStrength,
       invulnFlash,
       groundY = 600,
+      riderCrouch = 0,
+      coatVariant = 'bay',
+      riderMode = 'soto',
+      policeAimProgress = 0,
     } = opts;
 
     ctx.save();
@@ -9470,12 +14396,18 @@ export class GameEngine {
     // Altura del lomo (~52 px del suelo)
     const barrelY = -50 + bodyBob;
     const ink = '#120f0d';
-    const coatNear = '#4a3022';
-    const coatDark = '#362218';
-    const coatHighlight = '#684430';
-    const coatFar = '#2b1b13';
-    const maneCol = '#18120f';
-    const rimCol = 'rgba(242, 186, 118, 0.48)';
+    const coatNear =
+      coatVariant === 'tordillo' ? '#636a70' : coatVariant === 'dark' ? '#2c211c' : '#4a3022';
+    const coatDark =
+      coatVariant === 'tordillo' ? '#43494e' : coatVariant === 'dark' ? '#1c1511' : '#362218';
+    const coatHighlight =
+      coatVariant === 'tordillo' ? '#868f96' : coatVariant === 'dark' ? '#44342c' : '#684430';
+    const coatFar =
+      coatVariant === 'tordillo' ? '#33383d' : coatVariant === 'dark' ? '#140f0c' : '#2b1b13';
+    const maneCol =
+      coatVariant === 'tordillo' ? '#24272b' : coatVariant === 'dark' ? '#0e0b09' : '#18120f';
+    const rimCol =
+      coatVariant === 'tordillo' ? 'rgba(235, 224, 200, 0.42)' : 'rgba(242, 186, 118, 0.48)';
 
     // Helper para dibujar una pata articulada de 2 segmentos (muslo/brazo + caña + menudillo + casco)
     const drawLeg = (
@@ -9807,17 +14739,19 @@ export class GameEngine {
     ctx.arc(bitX, bitY, 2.2, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 5. RECADO / MONTURA CRIOLLA PATAGÓNICA (matra tejida bordo/ocre + cuero #7a5438 + cincha)
+    // 5. RECADO / MONTURA CRIOLLA PATAGÓNICA (matra tejida bordo/ocre, azul policial o verde oliva militar + cuero + cincha)
     // Matra tejida
-    ctx.fillStyle = '#7d2624';
+    ctx.fillStyle =
+      riderMode === 'cavalry' ? '#37402a' : riderMode === 'police' ? '#1c2a3e' : '#7d2624';
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.roundRect(-14, -14, 28, 17, 2);
     ctx.fill();
     ctx.stroke();
-    // Franja ocre tejida en la matra
-    ctx.fillStyle = '#c79a4b';
+    // Franja tejida en la matra
+    ctx.fillStyle =
+      riderMode === 'cavalry' || riderMode === 'police' ? '#b8944a' : '#c79a4b';
     ctx.fillRect(-13, -1, 26, 2.6);
     ctx.fillStyle = '#241914';
     ctx.fillRect(-13, -4, 26, 1.4);
@@ -9827,7 +14761,8 @@ export class GameEngine {
     ctx.fillRect(0, 2, 4.5, 13);
 
     // Bastos y cojinillo de cuero del recado
-    ctx.fillStyle = '#7a5438';
+    ctx.fillStyle =
+      riderMode === 'cavalry' || riderMode === 'police' ? '#4a3324' : '#7a5438';
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -9845,14 +14780,52 @@ export class GameEngine {
     drawLeg(-24, 9, nhU, nhL, 21, 20, 13, 5.4, coatNear, coatHighlight, true);
     drawLeg(20, 9, nfU, nfL, 19, 21, 10, 5.0, coatNear, coatHighlight, false);
 
-    // 7. ANTONIO SOTO MONTADO (mismo estilo/paleta editorial, inclinado al galope, pañuelo rojo y riendas)
-    if (withRider) {
-      const lean =
-        gait === 'gallop' ? 0.34 : gait === 'jump' ? 0.38 : gait === 'trot' ? 0.16 : 0.06;
+    // 7. JINETE MONTADO (Antonio Soto, Policía Rural o 10° de Caballería del Ejército con drawRotoscopedHuman)
+    if (withRider && (riderMode === 'police' || riderMode === 'cavalry')) {
+      const isCavalry = riderMode === 'cavalry';
       const riderBounce =
         gait === 'gallop' ? Math.sin(phase - 1.1) * 1.8 : gait === 'trot' ? Math.sin(phase * 2) * 1.1 : 0;
-      const seatX = -1;
       const seatY = -15 + riderBounce;
+      const policePose = this.computePose({ mode: 'idle', phase: 0 });
+      policePose.hipDrop = 2;
+      policePose.torsoLean = policeAimProgress > 0 ? 0.14 : gait === 'gallop' ? 0.28 : 0.14;
+      policePose.frontHip = 0.64;
+      policePose.frontKnee = 0.78;
+      policePose.backHip = 0.54;
+      policePose.backKnee = 0.72;
+      if (policeAimProgress > 0) {
+        policePose.frontShoulder = -1.48;
+        policePose.frontElbow = -0.14;
+        policePose.backShoulder = -1.1;
+        policePose.backElbow = -0.5;
+      } else {
+        policePose.frontShoulder = -0.78;
+        policePose.frontElbow = -0.45;
+        policePose.backShoulder = -0.45;
+        policePose.backElbow = -0.35;
+      }
+      this.drawRotoscopedHuman(ctx, -2, seatY + 26, 1, policePose, {
+        coat: isCavalry ? '#424737' : '#1b283b',
+        coatHighlight: isCavalry ? '#5b614b' : '#2d4261',
+        trousers: isCavalry ? '#2c3025' : '#141c28',
+        hat: isCavalry ? '#353a2c' : '#10151f',
+        hatStyle: isCavalry ? 'military_cap' : 'kepi',
+        scarf: null,
+        rimColor: isCavalry ? '#e8b878' : '#e0aa64',
+        rifle: true,
+        longRifle: isCavalry,
+        aimAngle: policeAimProgress > 0 ? 0 : -0.38,
+        brassButtons: true,
+      });
+    } else if (withRider) {
+      const baseLean =
+        gait === 'gallop' ? 0.34 : gait === 'jump' ? 0.38 : gait === 'trot' ? 0.16 : 0.06;
+      const lean = baseLean + (1.14 - baseLean) * riderCrouch;
+      const riderBounce =
+        (gait === 'gallop' ? Math.sin(phase - 1.1) * 1.8 : gait === 'trot' ? Math.sin(phase * 2) * 1.1 : 0) *
+        (1 - riderCrouch * 0.45);
+      const seatX = -1 + riderCrouch * 3.5;
+      const seatY = -15 + riderBounce + riderCrouch * 4.5;
 
       // Pierna y bota en el estribo
       ctx.strokeStyle = ink;
@@ -10034,6 +15007,7 @@ export class GameEngine {
       windStrength: this.windStrength,
       invulnFlash,
       groundY: this.act.platforms.find((p) => p.kind === 'ground')?.y ?? 600,
+      riderCrouch: withRider ? h.crouchBlend : 0,
     });
   }
 
@@ -10045,14 +15019,14 @@ export class GameEngine {
     const h = this.currentHeight();
     const cx = this.px + PLAYER_W / 2;
     const bottomY = this.py + h;
-    const rim = this.act.id === 3 ? '#a8c7e0' : '#e8b878';
+    const rim = '#e8b878';
 
     ctx.save();
     if (this.invulnTimer > 0 && Math.floor(this.worldTime * 18) % 2 === 0) {
       ctx.globalAlpha = 0.58;
     }
     if (this.stealthState === 'hidden') {
-      ctx.globalAlpha = 0.5;
+      ctx.globalAlpha = 0.44;
     }
 
     ctx.translate(cx, bottomY);
@@ -10097,64 +15071,108 @@ export class GameEngine {
       coat:
         this.hurtFlash > 0.3
           ? '#c82828'
-          : this.isMilitante
-            ? '#422327'
-            : this.act.id === 3
-              ? this.hasWardenCoat
-                ? '#1e2c3d'
-                : '#2d3f54'
-              : '#28221e',
-      coatHighlight: this.isMilitante
-        ? '#69393f'
-        : this.act.id === 3
-          ? this.hasWardenCoat
-            ? '#364d68'
-            : '#465f7a'
-          : '#4a3d34',
-      trousers: this.isMilitante ? '#1a1517' : '#181412',
-      hat: this.isMilitante
-        ? '#241418'
-        : this.act.id === 3
-          ? this.hasWardenCoat
-            ? '#131b26'
-            : '#1a2533'
-          : '#161311',
-      hatStyle: this.isMilitante ? 'cloche' : this.act.id === 3 ? 'kepi' : 'cap',
-      scarf: this.act.id !== 3 ? '#c82828' : null,
-      rimColor: this.act.id === 3 && this.hasWardenCoat ? '#e0b878' : rim,
-      brassButtons: this.act.id === 3 && this.hasWardenCoat,
-      skirtHem: this.isMilitante,
-      coatFlow: Math.abs(this.vx) * 0.02,
+          : this.isMaudFoster
+            ? '#2e2633'
+            : this.isKurtWilckens
+              ? '#3b352e'
+              : this.isFaconGrande
+                ? '#2b211a'
+                : '#28221e',
+      coatHighlight: this.isMaudFoster
+        ? '#4a3d52'
+        : this.isKurtWilckens
+          ? '#544b41'
+          : this.isFaconGrande
+            ? '#4a3728'
+            : '#4a3d34',
+      trousers: this.isMaudFoster
+        ? '#1a151c'
+        : this.isKurtWilckens
+          ? '#24201c'
+          : this.isFaconGrande
+            ? '#1f1915'
+            : '#181412',
+      hat: this.isMaudFoster
+        ? '#1f1816'
+        : this.isKurtWilckens
+          ? '#292420'
+          : this.isFaconGrande
+            ? '#181310'
+            : '#161311',
+      hatStyle: this.isMaudFoster ? 'none' : this.isFaconGrande ? 'chambergo' : 'cap',
+      scarf: this.isKurtWilckens ? null : this.isFaconGrande ? '#a82622' : '#c82828',
+      rimColor: rim,
+      broadBuild: this.isFaconGrande,
+      ponchoVest: this.isFaconGrande,
+      mustache: this.isFaconGrande,
+      faconSheath: this.isFaconGrande,
+      faconBlade: this.isFaconGrande && this.meleeAnimTimer > 0.05,
+      hairBun: this.isMaudFoster,
+      longSkirt: this.isMaudFoster,
+      broom: this.isMaudFoster && this.throwAnimTimer <= 0,
+      broomSwing: this.isMaudFoster && this.meleeAnimTimer > 0.05,
+      blondHair: this.isKurtWilckens,
+      parcel: this.isKurtWilckens && this.act6Phase === 'approach',
+      coatFlow: Math.abs(this.vx) * (this.isMaudFoster ? 0.024 : 0.02),
     });
 
-    // Enhanced melee slash (Acts I–III) or short defensive shove ribbon (Acto Extra)
+    // Enhanced melee slash
     if (this.meleeAnimTimer > 0.06 && this.meleeAnimTimer <= 0.25) {
       const alpha = Math.min(1, (this.meleeAnimTimer - 0.06) / 0.14);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = this.isFlyerAct ? '#f0d8a8' : '#f3ece2';
-      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = this.isFaconGrande ? '#e8eef2' : '#f3ece2';
+      ctx.lineWidth = this.isFaconGrande ? 3.8 : 3.5;
       ctx.beginPath();
       ctx.arc(
         this.facing * 20,
         -38,
-        this.isFlyerAct ? 24 : 28,
+        28,
         this.facing > 0 ? -0.95 : Math.PI - 0.95,
         this.facing > 0 ? 0.85 : Math.PI + 0.85
       );
       ctx.stroke();
 
-      ctx.strokeStyle = this.isFlyerAct ? '#e09f3e' : '#c82828';
+      ctx.strokeStyle = this.isFaconGrande ? '#c8a45c' : '#c82828';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(
         this.facing * 24,
         -38,
-        this.isFlyerAct ? 29 : 34,
+        34,
         this.facing > 0 ? -0.65 : Math.PI - 0.65,
         this.facing > 0 ? 0.65 : Math.PI + 0.65
       );
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if ((this.isFaconGrande || this.isKurtWilckens) && this.playerShotAnimTimer > 0) {
+      const gunX = this.facing * 15;
+      const gunY = this.crouching ? -24 : -40;
+      ctx.save();
+      ctx.translate(gunX, gunY);
+      ctx.scale(this.facing, 1);
+      ctx.fillStyle = '#252a30';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-3, -2, 13, 3.2);
+      ctx.strokeRect(-3, -2, 13, 3.2);
+      ctx.fillStyle = '#4d3622';
+      ctx.fillRect(-4, 1, 4.5, 5.5);
+      ctx.strokeRect(-4, 1, 4.5, 5.5);
+      if (this.playerShotAnimTimer > 0.14) {
+        const flashAlpha = Math.min(1, (this.playerShotAnimTimer - 0.14) / 0.1);
+        ctx.globalAlpha = flashAlpha;
+        ctx.fillStyle = '#fff0b8';
+        ctx.beginPath();
+        ctx.moveTo(10, -0.5);
+        ctx.lineTo(22, -4);
+        ctx.lineTo(17, 0);
+        ctx.lineTo(22, 3.5);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -10202,16 +15220,36 @@ export class GameEngine {
       coatHighlight: string;
       trousers: string;
       hat: string;
-      hatStyle: 'cap' | 'kepi' | 'none' | 'top_hat' | 'bowler' | 'cloche';
+      hatStyle:
+        | 'cap'
+        | 'kepi'
+        | 'none'
+        | 'top_hat'
+        | 'bowler'
+        | 'cloche'
+        | 'chambergo'
+        | 'military_cap';
       scarf: string | null;
       rimColor: string;
       baton?: boolean;
       lantern?: boolean;
       shield?: boolean;
       rifle?: boolean;
+      longRifle?: boolean;
       aimAngle?: number;
       brassButtons?: boolean;
       skirtHem?: boolean;
+      broadBuild?: boolean;
+      ponchoVest?: boolean;
+      mustache?: boolean;
+      faconSheath?: boolean;
+      faconBlade?: boolean;
+      longSkirt?: boolean;
+      hairBun?: boolean;
+      broom?: boolean;
+      broomSwing?: boolean;
+      blondHair?: boolean;
+      parcel?: boolean;
       armband?: 'liga' | null;
       coatFlow?: number;
     }
@@ -10275,28 +15313,44 @@ export class GameEngine {
     ctx.ellipse(backLeg.ax + 3, backLeg.ay + 1, 5, 2.4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Tapered Torso & Flowing Coat Tail
+    // 3. Tapered Torso & Flowing Coat Tail (slightly broader build for Facón Grande)
+    const torsoW = style.broadBuild ? 1.5 : 0;
     ctx.strokeStyle = '#120e0b';
     ctx.lineWidth = 1.5;
     ctx.fillStyle = style.coat;
     ctx.beginPath();
-    ctx.moveTo(shX - 5.5, shY);
-    ctx.lineTo(shX + 5.5, shY + 1);
-    ctx.lineTo(hipX + 5, hipY + 3);
+    ctx.moveTo(shX - 5.5 - torsoW, shY);
+    ctx.lineTo(shX + 5.5 + torsoW, shY + 1);
+    ctx.lineTo(hipX + 5 + torsoW, hipY + 3);
     const flow = style.coatFlow ?? 0;
-    ctx.lineTo(hipX + 6.5, hipY + 11);
-    ctx.quadraticCurveTo(hipX - 2, hipY + 13, hipX - 8.5 - flow, hipY + 10);
-    ctx.lineTo(hipX - 5, hipY + 2);
+    ctx.lineTo(hipX + 6.5 + torsoW, hipY + 11);
+    ctx.quadraticCurveTo(hipX - 2, hipY + 13, hipX - 8.5 - torsoW - flow, hipY + 10);
+    ctx.lineTo(hipX - 5 - torsoW, hipY + 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Poncho corto / chaleco de cuero abierto para Facón Grande
+    if (style.ponchoVest) {
+      ctx.fillStyle = '#3b2c20';
+      ctx.strokeStyle = '#140f0b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(shX - 7, shY + 1);
+      ctx.lineTo(shX + 6.5, shY + 2);
+      ctx.lineTo(hipX + 7.5, hipY + 7);
+      ctx.lineTo(hipX - 7.5 - flow * 0.4, hipY + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Coat gouache highlight + rim light
     ctx.fillStyle = style.coatHighlight;
     ctx.beginPath();
     ctx.moveTo(shX, shY + 2);
-    ctx.lineTo(shX + 5, shY + 2);
-    ctx.lineTo(hipX + 4.5, hipY + 2);
+    ctx.lineTo(shX + 5 + torsoW * 0.5, shY + 2);
+    ctx.lineTo(hipX + 4.5 + torsoW * 0.5, hipY + 2);
     ctx.lineTo(hipX, hipY + 2);
     ctx.closePath();
     ctx.fill();
@@ -10304,8 +15358,8 @@ export class GameEngine {
     ctx.strokeStyle = style.rimColor;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(shX + 5.2, shY + 2);
-    ctx.lineTo(hipX + 5.6, hipY + 9);
+    ctx.moveTo(shX + 5.2 + torsoW, shY + 2);
+    ctx.lineTo(hipX + 5.6 + torsoW, hipY + 9);
     ctx.stroke();
 
     if (style.brassButtons) {
@@ -10318,7 +15372,20 @@ export class GameEngine {
       }
     }
 
-    if (style.skirtHem) {
+    if (style.longSkirt) {
+      const skirtFlow = (style.coatFlow ?? 0) * 1.15;
+      ctx.fillStyle = style.coat;
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.moveTo(hipX - 6.5, hipY + 3);
+      ctx.lineTo(hipX + 5.8, hipY + 3);
+      ctx.lineTo(hipX + 10.5, hipY + 23);
+      ctx.quadraticCurveTo(hipX, hipY + 25, hipX - 13 - skirtFlow, hipY + 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (style.skirtHem) {
       // Tapered 1920s coat/skirt hem below the waist
       const skirtFlow = (style.coatFlow ?? 0) * 1.1;
       ctx.fillStyle = style.coat;
@@ -10332,6 +15399,23 @@ export class GameEngine {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+    }
+
+    // Faja y vaina de facón en la cintura (José "Facón Grande" Font)
+    if (style.faconSheath) {
+      ctx.fillStyle = '#17120e';
+      ctx.fillRect(hipX - 6.5, hipY - 1, 13, 3.2);
+      ctx.save();
+      ctx.translate(hipX - 4, hipY + 1);
+      ctx.rotate(-0.48);
+      ctx.fillStyle = '#5c4128';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(-10, -1.6, 14, 3.2);
+      ctx.strokeRect(-10, -1.6, 14, 3.2);
+      ctx.fillStyle = '#c8a45c';
+      ctx.fillRect(3, -2, 3.2, 4);
+      ctx.restore();
     }
 
     // 4. Front Leg + Boot
@@ -10379,6 +15463,16 @@ export class GameEngine {
     ctx.fillStyle = '#14100e';
     ctx.fillRect(2.2, -1.5, 1.6, 1.6);
 
+    if (style.mustache) {
+      ctx.fillStyle = '#1c1511';
+      ctx.beginPath();
+      ctx.moveTo(1.2, 1.8);
+      ctx.quadraticCurveTo(4.2, 1.2, 6.2, 3.0);
+      ctx.lineTo(2.0, 3.3);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.strokeStyle = style.rimColor;
     ctx.lineWidth = 1.0;
     ctx.beginPath();
@@ -10388,6 +15482,13 @@ export class GameEngine {
     ctx.strokeStyle = '#120e0b';
     ctx.lineWidth = 1.4;
     if (style.hatStyle === 'cap') {
+      if (style.blondHair) {
+        ctx.fillStyle = '#c9ae7a';
+        ctx.beginPath();
+        ctx.arc(-3.5, -1.2, 3.2, 0, Math.PI * 2);
+        ctx.arc(3.5, -1.8, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = style.hat;
       ctx.beginPath();
       ctx.moveTo(-6.5, -2.5);
@@ -10397,6 +15498,48 @@ export class GameEngine {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+    } else if (style.hatStyle === 'chambergo') {
+      // Sombrero chambergo criollo de ala ancha (Facón Grande)
+      ctx.fillStyle = style.hat;
+      ctx.beginPath();
+      ctx.moveTo(-11.5, -2.2);
+      ctx.quadraticCurveTo(0, -4.6, 11.5, -2.2);
+      ctx.lineTo(9.8, -0.4);
+      ctx.quadraticCurveTo(0, -2.2, -9.8, -0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-5.8, -3.2);
+      ctx.lineTo(-4.4, -10.2);
+      ctx.quadraticCurveTo(0, -11.4, 4.4, -10.2);
+      ctx.lineTo(5.8, -3.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#5c422c';
+      ctx.fillRect(-5.2, -4.8, 10.4, 1.8);
+    } else if (style.hatStyle === 'military_cap') {
+      // Gorra militar de campaña del Ejército Argentino (10° de Caballería, 1921)
+      ctx.fillStyle = style.hat;
+      ctx.beginPath();
+      ctx.moveTo(-6.5, -2.5);
+      ctx.lineTo(-7.2, -9.2);
+      ctx.lineTo(6.8, -10.2);
+      ctx.lineTo(6.5, -2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#181a15';
+      ctx.beginPath();
+      ctx.moveTo(4.2, -2.6);
+      ctx.lineTo(11.4, -1.0);
+      ctx.lineTo(4.2, -1.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c8a45c';
+      ctx.fillRect(-0.8, -7.8, 2.2, 2.2);
     } else if (style.hatStyle === 'kepi') {
       ctx.fillStyle = style.hat;
       ctx.beginPath();
@@ -10435,6 +15578,17 @@ export class GameEngine {
       ctx.stroke();
       ctx.fillStyle = '#c88c6e';
       ctx.fillRect(-5, -4.5, 10, 2);
+    } else if (style.hairBun) {
+      ctx.fillStyle = '#241a15';
+      ctx.beginPath();
+      ctx.arc(-0.5, -1, 6.2, Math.PI, 0);
+      ctx.fill();
+      ctx.stroke();
+      // Rodete recogido en la nuca (años 20)
+      ctx.beginPath();
+      ctx.arc(-6.5, -2.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     } else {
       ctx.fillStyle = '#2d251e';
       ctx.beginPath();
@@ -10490,23 +15644,70 @@ export class GameEngine {
 
       ctx.fillStyle = '#ffe59c';
       ctx.fillRect(lx - 1.8, ly + 2.6, 3.6, 5.2);
+    } else if (style.faconBlade) {
+      // Hoja plateada de facón criollo en mano al atacar
+      const ang = Math.atan2(frontArm.hy - frontArm.ey, frontArm.hx - frontArm.ex) * 0.4;
+      ctx.save();
+      ctx.translate(frontArm.hx, frontArm.hy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#c8a45c';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-3, -2, 6, 4);
+      ctx.strokeRect(-3, -2, 6, 4);
+      ctx.fillStyle = '#e6ecf0';
+      ctx.beginPath();
+      ctx.moveTo(3, -2);
+      ctx.lineTo(19, -0.5);
+      ctx.lineTo(15, 2.2);
+      ctx.lineTo(3, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     } else if (style.rifle) {
-      // Period Mauser carbine / service revolver held forward (or pitched toward elevated target)
+      // Period Mauser carbine / long Mauser rifle held forward
       const ang =
         style.aimAngle !== undefined
           ? style.aimAngle
           : Math.atan2(frontArm.hy - frontArm.ey, frontArm.hx - frontArm.ex) * 0.25;
+      const stockLen = style.longRifle ? 14 : 11;
+      const barrelLen = style.longRifle ? 19 : 13;
       ctx.save();
       ctx.translate(frontArm.hx, frontArm.hy);
       ctx.rotate(ang);
       ctx.fillStyle = '#4f3520';
       ctx.strokeStyle = '#120e0b';
       ctx.lineWidth = 1.2;
-      ctx.fillRect(-5, -1.5, 11, 4.2);
-      ctx.strokeRect(-5, -1.5, 11, 4.2);
+      ctx.fillRect(-5, -1.5, stockLen, 4.2);
+      ctx.strokeRect(-5, -1.5, stockLen, 4.2);
       ctx.fillStyle = '#2d343d';
-      ctx.fillRect(5, -2.2, 13, 2.6);
-      ctx.strokeRect(5, -2.2, 13, 2.6);
+      ctx.fillRect(stockLen - 6, -2.2, barrelLen, 2.6);
+      ctx.strokeRect(stockLen - 6, -2.2, barrelLen, 2.6);
+      ctx.restore();
+    } else if (style.broom) {
+      // Escoba / palo de madera de La Catalana (en mano al caminar o barrida al golpear)
+      const ang = style.broomSwing
+        ? 0.05
+        : Math.atan2(frontArm.hy - frontArm.ey, frontArm.hx - frontArm.ex) * 0.25 - 0.88;
+      ctx.save();
+      ctx.translate(frontArm.hx, frontArm.hy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#6d4c2f';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.15;
+      ctx.fillRect(-10, -1.5, 30, 3);
+      ctx.strokeRect(-10, -1.5, 30, 3);
+      // Cabezal atado de paja/cerdas
+      ctx.fillStyle = '#b8944f';
+      ctx.beginPath();
+      ctx.moveTo(19, -4.5);
+      ctx.lineTo(28, -6.5);
+      ctx.lineTo(28, 6.5);
+      ctx.lineTo(19, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     } else if (style.baton) {
       const ang = Math.atan2(frontArm.hy - frontArm.ey, frontArm.hx - frontArm.ex);
@@ -10534,6 +15735,22 @@ export class GameEngine {
       ctx.stroke();
       ctx.fillStyle = '#758291';
       ctx.fillRect(10.5, hipY - 12, 4, 16);
+    }
+
+    if (style.parcel) {
+      ctx.fillStyle = '#9c7f5a';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.25;
+      ctx.fillRect(frontArm.hx - 4, frontArm.hy - 4, 9, 10);
+      ctx.strokeRect(frontArm.hx - 4, frontArm.hy - 4, 9, 10);
+      ctx.strokeStyle = '#4a3723';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(frontArm.hx + 0.5, frontArm.hy - 4);
+      ctx.lineTo(frontArm.hx + 0.5, frontArm.hy + 6);
+      ctx.moveTo(frontArm.hx - 4, frontArm.hy + 1);
+      ctx.lineTo(frontArm.hx + 5, frontArm.hy + 1);
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -10604,13 +15821,34 @@ export class GameEngine {
   }
 
   private renderAimTrajectory(ctx: CanvasRenderingContext2D): void {
+    const useGunAim = (this.act.id === 3 || this.act.id === 6) && this.bulletsLeft > 0;
     if (
       this.horse?.mounted ||
       !this.pointerAim.active ||
-      this.stones <= 0 ||
+      (!useGunAim && this.stones <= 0) ||
       this.moveState === 'hang' ||
       this.moveState === 'climb'
     ) {
+      return;
+    }
+    if (useGunAim) {
+      const originX = this.px + PLAYER_W / 2 + this.facing * 14;
+      const originY = this.py + (this.crouching ? 16 : 22);
+      const dx = this.pointerAim.worldX - originX;
+      const dy = this.pointerAim.worldY - originY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const maxLen = Math.min(dist, 360);
+      const ux = dx / dist;
+      const uy = dy / dist;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(242, 202, 104, 0.78)';
+      for (let d = 24; d <= maxLen; d += 26) {
+        ctx.beginPath();
+        ctx.arc(originX + ux * d, originY + uy * d, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
       return;
     }
     const originX = this.px + PLAYER_W / 2 + this.facing * 12;
@@ -10638,27 +15876,17 @@ export class GameEngine {
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(s.rot);
-      if (this.isFlyerAct && !s.fromAlly) {
-        ctx.fillStyle = '#f2e6cf';
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(-7, -4.5, 14, 9);
-        ctx.strokeRect(-7, -4.5, 14, 9);
-        ctx.fillStyle = '#c82828';
-        ctx.fillRect(-5, -2.5, 10, 2);
-      } else {
-        ctx.fillStyle = '#8b8075';
-        ctx.strokeStyle = '#120e0b';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(-5, -3);
-        ctx.lineTo(3, -5);
-        ctx.lineTo(6, 2);
-        ctx.lineTo(-2, 5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.fillStyle = '#8b8075';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-5, -3);
+      ctx.lineTo(3, -5);
+      ctx.lineTo(6, 2);
+      ctx.lineTo(-2, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -10667,7 +15895,7 @@ export class GameEngine {
     if (!this.act.hazards) return;
     for (const hz of this.act.hazards) {
       ctx.save();
-      if (hz.kind === 'barbed_wire' && this.act.id === 2) {
+      if (hz.kind === 'barbed_wire' && (this.act.id === 2 || this.act.id === 4)) {
         // Alambrado de campo patagónico: postes rústicos de madera + hilos horizontales tensos con púas discretas
         const baseY = hz.y + hz.h;
         const postTop = hz.y - 10;
@@ -10785,6 +16013,251 @@ export class GameEngine {
         drawTuft(hz.x + 7);
         drawTuft(hz.x + hz.w - 7);
         drawTuft(hz.x + hz.w + 2);
+      } else if (hz.kind === 'meltwater_ford') {
+        // Vado amplio de arroyo de deshielo y pedregal cordillerano cortado en el suelo (groundY = 600)
+        const groundY = hz.y + hz.h;
+        const ink = '#120e0b';
+        const approach = Math.min(150, Math.floor(hz.w * 0.2));
+        const waterStart = hz.x + approach;
+        const waterEnd = hz.x + hz.w - approach;
+        const bedDepth = 25;
+        const waterSurfaceY = groundY + 8;
+
+        // 1. Orilla lejana hundida (talud húmedo oscuro detrás del agua)
+        ctx.fillStyle = '#251e18';
+        ctx.beginPath();
+        ctx.moveTo(waterStart - 4, groundY + 4);
+        ctx.quadraticCurveTo(waterStart + 18, groundY + 7, waterStart + 36, waterSurfaceY + 1);
+        ctx.lineTo(waterEnd - 36, waterSurfaceY + 1);
+        ctx.quadraticCurveTo(waterEnd - 18, groundY + 7, waterEnd + 4, groundY + 4);
+        ctx.lineTo(waterEnd + 16, groundY + bedDepth);
+        ctx.lineTo(waterStart - 16, groundY + bedDepth);
+        ctx.closePath();
+        ctx.fill();
+
+        // Borde superior de la orilla opuesta del cauce (corte orgánico bajo la cota del camino)
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(waterStart + 6, groundY + 6);
+        ctx.lineTo(waterStart + 34, waterSurfaceY + 1);
+        ctx.lineTo(waterEnd - 34, waterSurfaceY + 1);
+        ctx.lineTo(waterEnd - 6, groundY + 6);
+        ctx.stroke();
+
+        // 2. Pedregal de entrada y salida (~150 px a cada lado) descendiendo suavemente hacia el agua
+        const drawPedregalApproach = (side: 'left' | 'right') => {
+          const sx = side === 'left' ? hz.x : waterEnd;
+          const ex = side === 'left' ? waterStart : hz.x + hz.w;
+          const yOuter = groundY;
+          const yInner = groundY + 6;
+          const yLeft = side === 'left' ? yOuter : yInner;
+          const yRight = side === 'left' ? yInner : yOuter;
+
+          // Cinta inclinada de ripio ocre que oscurece hacia la humedad de la orilla
+          const slopeGrad = ctx.createLinearGradient(sx, 0, ex, 0);
+          if (side === 'left') {
+            slopeGrad.addColorStop(0, '#75664e');
+            slopeGrad.addColorStop(0.65, '#594e3f');
+            slopeGrad.addColorStop(1, '#362e25');
+          } else {
+            slopeGrad.addColorStop(0, '#362e25');
+            slopeGrad.addColorStop(0.35, '#594e3f');
+            slopeGrad.addColorStop(1, '#75664e');
+          }
+          ctx.fillStyle = slopeGrad;
+          ctx.beginPath();
+          ctx.moveTo(sx, yLeft);
+          ctx.lineTo(ex, yRight);
+          ctx.lineTo(ex, yRight + 10);
+          ctx.lineTo(sx, yLeft + 10);
+          ctx.closePath();
+          ctx.fill();
+
+          // Tinta superior del camino descendiendo hacia el vado
+          ctx.strokeStyle = '#14110e';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(sx, yLeft);
+          ctx.lineTo(ex, yRight);
+          ctx.stroke();
+
+          // Grava fina y cantos rodados de varios tamaños incrustados en el terreno
+          const tones = ['#6a6258', '#524b43', '#7a7165', '#423d37'];
+          let seed = Math.abs(Math.floor(sx * 0.31 + (side === 'left' ? 19 : 73)));
+          for (let gx = sx + 8; gx < ex - 6; gx += 11) {
+            seed = (seed * 47 + 23) % 109;
+            const t = (gx - sx) / Math.max(1, ex - sx);
+            const surfY = yLeft + (yRight - yLeft) * t;
+            // Grava pequeña
+            ctx.fillStyle = seed % 2 === 0 ? 'rgba(130, 120, 108, 0.55)' : 'rgba(40, 34, 28, 0.55)';
+            ctx.fillRect(gx, surfY + 3 + (seed % 11), 3 + (seed % 3), 1.8);
+
+            // Cantos rodados incrustados cada ~22 px
+            if (seed % 3 !== 0) {
+              const rx = 4.2 + (seed % 9);
+              const ry = 2.4 + (seed % 4) * 0.7;
+              const cy = surfY + 2.5 + (seed % 8);
+              ctx.fillStyle = tones[seed % tones.length];
+              ctx.strokeStyle = ink;
+              ctx.lineWidth = 1.25;
+              ctx.beginPath();
+              ctx.ellipse(gx + 3, cy, rx, ry, ((seed % 5) - 2) * 0.08, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              if (rx >= 8) {
+                ctx.fillStyle = 'rgba(218, 208, 194, 0.24)';
+                ctx.beginPath();
+                ctx.ellipse(gx + 1.5, cy - ry * 0.38, rx * 0.52, ry * 0.34, 0, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        };
+        drawPedregalApproach('left');
+        drawPedregalApproach('right');
+
+        // 3. Taludes de tierra húmeda oscura en las orillas y fondo del lecho hundido
+        ctx.fillStyle = '#201913';
+        ctx.beginPath();
+        ctx.moveTo(waterStart, groundY + 6);
+        ctx.lineTo(waterStart + 24, groundY + bedDepth);
+        ctx.lineTo(waterEnd - 24, groundY + bedDepth);
+        ctx.lineTo(waterEnd, groundY + 6);
+        ctx.lineTo(waterEnd - 16, groundY + 12);
+        ctx.lineTo(waterStart + 16, groundY + 12);
+        ctx.closePath();
+        ctx.fill();
+
+        // Contorno del talud izquierdo y derecho
+        ctx.fillStyle = '#2f251c';
+        ctx.beginPath();
+        ctx.moveTo(waterStart - 2, groundY + 6);
+        ctx.lineTo(waterStart + 24, groundY + bedDepth);
+        ctx.lineTo(waterStart + 32, groundY + bedDepth);
+        ctx.lineTo(waterStart + 8, groundY + 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(waterEnd + 2, groundY + 6);
+        ctx.lineTo(waterEnd - 24, groundY + bedDepth);
+        ctx.lineTo(waterEnd - 32, groundY + bedDepth);
+        ctx.lineTo(waterEnd - 8, groundY + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Cantos rodados sumergidos en el fondo del lecho (antes de la lámina de agua)
+        const bedTones = ['#494540', '#3b3733', '#565049'];
+        let bSeed = Math.abs(Math.floor(hz.x * 0.23));
+        for (let px = waterStart + 22; px < waterEnd - 22; px += 20) {
+          bSeed = (bSeed * 37 + 19) % 97;
+          const rx = 5 + (bSeed % 6);
+          const ry = 2.6 + (bSeed % 3) * 0.6;
+          const py = groundY + 14 + (bSeed % 8);
+          ctx.fillStyle = bedTones[bSeed % bedTones.length];
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.15;
+          ctx.beginPath();
+          ctx.ellipse(px, py, rx, ry, ((bSeed % 5) - 2) * 0.06, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 5. Lámina de agua azul-grisácea translúcida de deshielo hundida bajo el camino
+        const waterGrad = ctx.createLinearGradient(0, waterSurfaceY, 0, groundY + bedDepth);
+        waterGrad.addColorStop(0, 'rgba(104, 152, 178, 0.56)');
+        waterGrad.addColorStop(0.55, 'rgba(62, 104, 128, 0.68)');
+        waterGrad.addColorStop(1, 'rgba(34, 60, 78, 0.78)');
+        ctx.fillStyle = waterGrad;
+        ctx.beginPath();
+        ctx.moveTo(waterStart + 6, waterSurfaceY);
+        ctx.lineTo(waterEnd - 6, waterSurfaceY);
+        ctx.lineTo(waterEnd - 22, groundY + bedDepth - 1);
+        ctx.lineTo(waterStart + 22, groundY + bedDepth - 1);
+        ctx.closePath();
+        ctx.fill();
+
+        // 6. Líneas finas animadas de corriente fría
+        ctx.lineCap = 'round';
+        for (let rx = waterStart + 20; rx < waterEnd - 30; rx += 30) {
+          const shift = Math.sin(this.worldTime * 4.4 + rx * 0.045) * 4.5;
+          const ry = waterSurfaceY + 3 + ((rx * 5) % 10);
+          ctx.strokeStyle = 'rgba(218, 236, 246, 0.52)';
+          ctx.lineWidth = 1.15;
+          ctx.beginPath();
+          ctx.moveTo(rx + shift, ry);
+          ctx.quadraticCurveTo(rx + shift + 9, ry - 1.3, rx + shift + 18, ry);
+          ctx.stroke();
+        }
+
+        // 7. Piedras redondeadas semi-sumergidas adentro del agua + espuma blanca y brillos alrededor
+        const emergentTones = ['#6b6359', '#5a534b', '#787066'];
+        let eSeed = Math.abs(Math.floor(hz.x * 0.41 + 11));
+        for (let ex = waterStart + 34; ex < waterEnd - 34; ex += 44) {
+          eSeed = (eSeed * 53 + 29) % 113;
+          const rx = 7.5 + (eSeed % 6);
+          const ry = 4.2 + (eSeed % 3);
+          const cy = waterSurfaceY + 2 + (eSeed % 9);
+
+          // Mitad inferior oscura bajo la línea del agua y lomo superior emergente con tinta #120e0b
+          ctx.fillStyle = emergentTones[eSeed % emergentTones.length];
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.ellipse(ex, cy, rx, ry, ((eSeed % 5) - 2) * 0.06, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Corona seca/iluminada en la parte superior que sobresale del agua
+          ctx.fillStyle = 'rgba(220, 212, 200, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(ex - 1, cy - ry * 0.38, rx * 0.56, ry * 0.34, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Base inferior velada bajo el agua fría para remarcar que está semi-sumergida
+          ctx.fillStyle = 'rgba(42, 78, 100, 0.44)';
+          ctx.beginPath();
+          ctx.ellipse(ex, cy + ry * 0.16, rx + 0.4, ry * 0.78, 0, 0, Math.PI);
+          ctx.fill();
+
+          // Espuma blanca y pequeños brillos alrededor de la piedra en el agua
+          const foamPulse = Math.sin(this.worldTime * 5.2 + ex * 0.08) * 1.4;
+          ctx.strokeStyle = 'rgba(236, 247, 253, 0.78)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(ex, cy + 1, rx + 2.2, 0.15 * Math.PI, 0.88 * Math.PI);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(240, 250, 255, 0.62)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(ex + rx + 2, cy + 1);
+          ctx.quadraticCurveTo(ex + rx + 8 + foamPulse, cy + 2.5, ex + rx + 14 + foamPulse, cy + 1.5);
+          ctx.stroke();
+        }
+
+        // 8. Contorno inferior del lecho hundido y piedras húmedas de primer plano
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.moveTo(waterStart, groundY + 6);
+        ctx.lineTo(waterStart + 24, groundY + bedDepth);
+        ctx.lineTo(waterEnd - 24, groundY + bedDepth);
+        ctx.lineTo(waterEnd, groundY + 6);
+        ctx.stroke();
+
+        // Pequeños cantos húmedos y matitas ralas de coirón solo en las orillas exteriores del pedregal
+        const lean = this.windDir * (1.2 + this.windStrength * 4);
+        for (const edgeX of [hz.x + 4, hz.x + hz.w - 6]) {
+          ctx.strokeStyle = '#8b764c';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(edgeX, groundY + 1);
+          ctx.lineTo(edgeX - 3 + lean, groundY - 7);
+          ctx.moveTo(edgeX + 3, groundY + 1);
+          ctx.lineTo(edgeX + 3 + lean * 1.1, groundY - 8);
+          ctx.stroke();
+        }
       } else if (hz.kind === 'barbed_wire') {
         // Wooden stakes + coiled steel wire (Act I & Act III unchanged)
         ctx.strokeStyle = '#120e0b';
@@ -10847,14 +16320,347 @@ export class GameEngine {
     }
   }
 
+  private renderAct3MachineGunPost(ctx: CanvasRenderingContext2D): void {
+    if (this.act.id !== 3) return;
+    const ink = '#120e0b';
+    const groundY = 600;
+    const cleared = this.act3MgCleared;
+
+    ctx.save();
+
+    // Helper local para dibujar bolsas de arpillera reales con pliegues, costuras y extremos atados
+    const drawBurlapBag = (bx: number, by: number, bw: number, bh: number, fill: string, seamOffset = 0) => {
+      const midY = by + bh * 0.5;
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bx + 2, by + 2.5);
+      ctx.quadraticCurveTo(bx + bw * 0.5, by - 1.5, bx + bw - 2, by + 2.5);
+      ctx.quadraticCurveTo(bx + bw + 1.5, midY, bx + bw - 2, by + bh - 1.5);
+      ctx.quadraticCurveTo(bx + bw * 0.5, by + bh + 1, bx + 2, by + bh - 1.5);
+      ctx.quadraticCurveTo(bx - 1.5, midY, bx + 2, by + 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sombra inferior y pliegues de la arpillera
+      ctx.fillStyle = 'rgba(18, 14, 11, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(bx + 3, midY + 1);
+      ctx.quadraticCurveTo(bx + bw * 0.5, by + bh - 0.5, bx + bw - 3, midY + 1);
+      ctx.lineTo(bx + bw - 3, by + bh - 2);
+      ctx.quadraticCurveTo(bx + bw * 0.5, by + bh + 0.5, bx + 3, by + bh - 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pliegues y costura lateral de hilo oscuro
+      ctx.strokeStyle = 'rgba(26, 20, 14, 0.62)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(bx + 4 + seamOffset, by + 3.5);
+      ctx.quadraticCurveTo(bx + 6 + seamOffset, midY, bx + 4 + seamOffset, by + bh - 3.5);
+      ctx.moveTo(bx + bw * 0.48, by + 2.5);
+      ctx.quadraticCurveTo(bx + bw * 0.53, midY, bx + bw * 0.49, by + bh - 3);
+      ctx.stroke();
+    };
+
+    // 1) Planchada ferroviaria de durmientes de quebracho y sombra sobre el ripio (x: 4466..4578)
+    ctx.fillStyle = 'rgba(10, 9, 8, 0.45)';
+    ctx.fillRect(4466, groundY - 4, 112, 6);
+    ctx.fillStyle = '#3b2c1f';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(4468, groundY - 9, 106, 9);
+    ctx.strokeRect(4468, groundY - 9, 106, 9);
+    ctx.strokeStyle = '#241a12';
+    ctx.lineWidth = 1.1;
+    for (let sx = 4484; sx < 4570; sx += 18) {
+      ctx.beginPath();
+      ctx.moveTo(sx, groundY - 9);
+      ctx.lineTo(sx, groundY);
+      ctx.stroke();
+    }
+
+    // 2) Caja lateral verde oliva de municiones con herrajes y cinta de balas de bronce curvada al arma
+    const ammoX = 4506;
+    const ammoY = groundY - 29;
+    ctx.fillStyle = '#404a32';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(ammoX, ammoY, 24, 20);
+    ctx.strokeRect(ammoX, ammoY, 24, 20);
+    // Listón de refuerzo y tapa entreabierta
+    ctx.fillStyle = '#313926';
+    ctx.fillRect(ammoX - 1, ammoY, 26, 4.5);
+    ctx.strokeRect(ammoX - 1, ammoY, 26, 4.5);
+    ctx.fillStyle = '#8b6f38';
+    ctx.fillRect(ammoX + 10, ammoY + 5, 4, 5);
+    // Cinta de balas de bronce curvándose desde la caja hacia el cajón de mecanismos
+    ctx.strokeStyle = '#2d261c';
+    ctx.lineWidth = 5.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ammoX + 12, ammoY + 2);
+    ctx.quadraticCurveTo(4519, groundY - 40, 4512, 554);
+    ctx.stroke();
+    ctx.strokeStyle = '#d0a64b';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(ammoX + 12, ammoY + 2);
+    ctx.quadraticCurveTo(4519, groundY - 40, 4512, 554);
+    ctx.stroke();
+    // Cartuchos individuales y puntas cobrizas a lo largo de la cinta
+    for (let t = 0.08; t <= 0.92; t += 0.14) {
+      const u = 1 - t;
+      const bx = u * u * (ammoX + 12) + 2 * u * t * 4519 + t * t * 4512;
+      const by = u * u * (ammoY + 2) + 2 * u * t * (groundY - 40) + t * t * 554;
+      ctx.fillStyle = '#b48732';
+      ctx.fillRect(bx - 3, by - 1.2, 5.5, 2.4);
+      ctx.fillStyle = '#995830';
+      ctx.fillRect(bx - 4.5, by - 0.9, 2, 1.8);
+    }
+
+    // 3) Trípode de hierro articulado Modelo Argentino 1909 con patas remachadas y elevación en bronce
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 5.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(4508, 559);
+    ctx.lineTo(4488, groundY - 9);
+    ctx.moveTo(4508, 559);
+    ctx.lineTo(4534, groundY - 9);
+    ctx.moveTo(4508, 559);
+    ctx.lineTo(4522, groundY - 9);
+    ctx.stroke();
+    ctx.strokeStyle = '#2d343b';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(4508, 559);
+    ctx.lineTo(4488, groundY - 9);
+    ctx.moveTo(4508, 559);
+    ctx.lineTo(4534, groundY - 9);
+    ctx.moveTo(4508, 559);
+    ctx.lineTo(4522, groundY - 9);
+    ctx.stroke();
+    // Barra transversal y zapatas con remaches
+    ctx.strokeStyle = '#20252b';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(4497, 577);
+    ctx.lineTo(4527, 577);
+    ctx.stroke();
+    ctx.fillStyle = '#9da6ae';
+    for (const [rx, ry] of [
+      [4508, 559],
+      [4497, 577],
+      [4527, 577],
+      [4488, groundY - 10],
+      [4534, groundY - 10],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Horquilla giratoria y tornillo/arco de elevación en bronce/latón
+    ctx.fillStyle = '#b89143';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    ctx.fillRect(4504, 554, 9, 8);
+    ctx.strokeRect(4504, 554, 9, 8);
+    ctx.fillStyle = '#d6ae5a';
+    ctx.fillRect(4514, 557, 4, 11);
+    ctx.strokeRect(4514, 557, 4, 11);
+    ctx.beginPath();
+    ctx.arc(4516, 569, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4) Parapeto de bolsas de arpillera reales apiladas de forma trabada (en tonos ocre/tostado)
+    // Hilera inferior
+    drawBurlapBag(4470, groundY - 21, 25, 13, '#8b7657', 1);
+    drawBurlapBag(4493, groundY - 21, 24, 13, '#7d6a4e', 2);
+    // Hilera media trabada
+    drawBurlapBag(4475, groundY - 32, 24, 12, '#9e8867', 1.5);
+    drawBurlapBag(4497, groundY - 32, 22, 12, '#8b7657', 0.5);
+    // Hilera superior coronando el parapeto
+    drawBurlapBag(4482, groundY - 42, 25, 11, '#9e8867', 2);
+
+    // 5) Grupo de la Maxim/Vickers Modelo 1909 pivoteando en (4510, 552)
+    // Boca exacta cuando activa en (4470, 552); al ser silenciada, el cañón cae levemente hacia abajo
+    ctx.save();
+    ctx.translate(4510, 552);
+    if (cleared) {
+      ctx.rotate(-0.24);
+    }
+
+    // Escudo blindado frontal inclinado de acero con remaches
+    ctx.fillStyle = '#404850';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-14, -17);
+    ctx.lineTo(-8, -17);
+    ctx.lineTo(-11, 15);
+    ctx.lineTo(-17, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#8b949c';
+    for (const [rx, ry] of [
+      [-11, -13],
+      [-12.2, -1],
+      [-13.5, 11],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Caño sobresaliente + apagallamas cónico (extremo izquierdo en x = -40 -> mundo 4470)
+    ctx.fillStyle = '#1b1f24';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    ctx.fillRect(-37, -2, 6, 4);
+    ctx.strokeRect(-37, -2, 6, 4);
+    ctx.fillStyle = '#2d333a';
+    ctx.beginPath();
+    ctx.moveTo(-40, -3.5);
+    ctx.lineTo(-36, -1.8);
+    ctx.lineTo(-36, 1.8);
+    ctx.lineTo(-40, 3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Camisa gruesa cilíndrica de enfriamiento por agua con gradiente metálico y aros de bronce
+    const jacketGrad = ctx.createLinearGradient(0, -5.5, 0, 5.5);
+    jacketGrad.addColorStop(0, '#505962');
+    jacketGrad.addColorStop(0.45, '#2b3137');
+    jacketGrad.addColorStop(1, '#191d22');
+    ctx.fillStyle = jacketGrad;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-32, -5.5, 25, 11);
+    ctx.strokeRect(-32, -5.5, 25, 11);
+    // Aros de bronce en los extremos de la camisa
+    ctx.fillStyle = '#c49a45';
+    ctx.fillRect(-32, -6, 3.2, 12);
+    ctx.strokeRect(-32, -6, 3.2, 12);
+    ctx.fillRect(-10, -6, 3.2, 12);
+    ctx.strokeRect(-10, -6, 3.2, 12);
+    // Nervaduras de refuerzo
+    ctx.strokeStyle = 'rgba(18, 14, 11, 0.55)';
+    ctx.lineWidth = 1;
+    for (let rx = -26; rx <= -13; rx += 4) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -4.5);
+      ctx.lineTo(rx, 4.5);
+      ctx.stroke();
+    }
+
+    // Cajón de mecanismos, mira abatible, palanca lateral en bronce y doble empuñadura trasera
+    ctx.fillStyle = '#22272d';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-7, -6.5, 22, 13);
+    ctx.strokeRect(-7, -6.5, 22, 13);
+    // Alza abatible superior
+    ctx.fillStyle = '#363d45';
+    ctx.fillRect(-3, -10.5, 3, 4);
+    ctx.strokeRect(-3, -10.5, 3, 4);
+    // Palanca de carga en bronce
+    ctx.fillStyle = '#c49a45';
+    ctx.fillRect(3, -1.5, 7, 3);
+    ctx.strokeRect(3, -1.5, 7, 3);
+    // Doble empuñadura trasera (spade grips) hacia el artillero
+    ctx.strokeStyle = '#1b1f24';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(15, -3.5);
+    ctx.lineTo(22, -6.5);
+    ctx.moveTo(15, 3.5);
+    ctx.lineTo(22, 6.5);
+    ctx.moveTo(22, -7);
+    ctx.lineTo(22, 7);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Hilo tenue de humo gris saliendo de la camisa de agua y del caño inclinado al quedar silenciada
+    if (cleared) {
+      ctx.strokeStyle = 'rgba(205, 208, 212, 0.42)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const sway = Math.sin(this.worldTime * 3.2) * 3.5;
+      ctx.moveTo(4492, 545);
+      ctx.quadraticCurveTo(4488 + sway, 530, 4493 - sway * 0.6, 514);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const t = (this.worldTime * 0.62 + i * 0.25) % 1;
+        ctx.fillStyle = `rgba(196, 200, 205, ${(1 - t) * 0.34})`;
+        ctx.beginPath();
+        ctx.arc(
+          4490 + Math.sin(this.worldTime * 2.4 + i * 1.4) * 4,
+          544 - t * 34,
+          2.6 + t * 5.2,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private renderTrainBurstTelegraph(ctx: CanvasRenderingContext2D): void {
+    if (this.act.id !== 3 || this.trainBurst.state === 'cooldown' || this.act3MgCleared) return;
+    const tb = this.trainBurst;
+    ctx.save();
+    if (tb.state === 'telegraph') {
+      const pulse = 0.45 + 0.45 * Math.sin(this.worldTime * 22);
+      ctx.strokeStyle = `rgba(224, 72, 52, ${(0.28 + pulse * 0.34).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.moveTo(tb.gunX, tb.gunY);
+      ctx.lineTo(tb.gunX + tb.dir * 1450, tb.gunY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const glow = ctx.createRadialGradient(tb.gunX, tb.gunY, 2, tb.gunX, tb.gunY, 22);
+      glow.addColorStop(0, `rgba(255, 196, 92, ${(0.55 + pulse * 0.4).toFixed(2)})`);
+      glow.addColorStop(1, 'rgba(224, 72, 52, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(tb.gunX, tb.gunY, 22, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tb.state === 'firing') {
+      const glow = ctx.createRadialGradient(tb.gunX, tb.gunY, 2, tb.gunX, tb.gunY, 24);
+      glow.addColorStop(0, 'rgba(255, 240, 175, 0.92)');
+      glow.addColorStop(1, 'rgba(242, 130, 52, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(tb.gunX, tb.gunY, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private renderBullets(ctx: CanvasRenderingContext2D): void {
     for (const b of this.bullets) {
       if (!b.active) continue;
       ctx.save();
       const tailX = b.x - b.vx * 0.022;
       const tailY = b.y - b.vy * 0.022;
-      ctx.strokeStyle = 'rgba(242, 180, 92, 0.72)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = b.fromPlayer
+        ? 'rgba(245, 212, 120, 0.85)'
+        : b.fromTrain
+          ? 'rgba(235, 118, 72, 0.82)'
+          : 'rgba(242, 180, 92, 0.72)';
+      ctx.lineWidth = b.fromPlayer ? 2.8 : 2.4;
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
       ctx.lineTo(b.x, b.y);
@@ -10862,7 +16668,7 @@ export class GameEngine {
 
       ctx.fillStyle = '#fff3c4';
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 2.8, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, b.fromPlayer ? 3.1 : 2.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -10871,17 +16677,35 @@ export class GameEngine {
   private renderBombProjectile(ctx: CanvasRenderingContext2D): void {
     if (!this.bombProjectile || !this.bombProjectile.active) return;
     ctx.save();
-    ctx.fillStyle = '#191716';
-    ctx.strokeStyle = '#100d0b';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(this.bombProjectile.x, this.bombProjectile.y, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#f2a43b';
-    ctx.beginPath();
-    ctx.arc(this.bombProjectile.x - 3, this.bombProjectile.y - 7, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    if (this.act.id === 6) {
+      ctx.translate(this.bombProjectile.x, this.bombProjectile.y);
+      ctx.rotate(this.worldTime * 8);
+      ctx.fillStyle = '#9c7f5a';
+      ctx.strokeStyle = '#120e0b';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-7, -6, 14, 12);
+      ctx.strokeRect(-7, -6, 14, 12);
+      ctx.strokeStyle = '#4a3723';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(0, 6);
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#191716';
+      ctx.strokeStyle = '#100d0b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(this.bombProjectile.x, this.bombProjectile.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f2a43b';
+      ctx.beginPath();
+      ctx.arc(this.bombProjectile.x - 3, this.bombProjectile.y - 7, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -10937,7 +16761,6 @@ export class GameEngine {
   }
 
   private renderSearchlights(ctx: CanvasRenderingContext2D): void {
-    const prisonAlert = this.act.id === 3 && this.prisonAlertActive;
     for (const sl of this.act.searchlights) {
       const angle =
         (sl.minAngle + sl.maxAngle) / 2 +
@@ -10963,13 +16786,8 @@ export class GameEngine {
       }
 
       const grad = ctx.createLinearGradient(sl.originX, sl.originY, hitX, sl.groundY);
-      if (prisonAlert) {
-        grad.addColorStop(0, 'rgba(240, 128, 86, 0.42)');
-        grad.addColorStop(1, 'rgba(232, 92, 64, 0.12)');
-      } else {
-        grad.addColorStop(0, 'rgba(232, 200, 125, 0.36)');
-        grad.addColorStop(1, 'rgba(232, 200, 125, 0.08)');
-      }
+      grad.addColorStop(0, 'rgba(232, 200, 125, 0.36)');
+      grad.addColorStop(1, 'rgba(232, 200, 125, 0.08)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(sl.originX - 8, sl.originY);
@@ -10990,9 +16808,12 @@ export class GameEngine {
   ): void {
     ctx.save();
 
-    if (this.act.id === 1 || this.act.id === 2) {
-      // Actos I y II: Estepa patagónica — polvo frío, briznas y líneas finas de ráfaga en horizontal
-      const wStr = this.windStrength;
+    if (this.act.id === 1 || this.act.id === 2 || this.act.id === 3 || this.act.id === 4) {
+      // Actos I–IV: Estepa patagónica y cordillera — polvo seco, briznas y líneas finas de viento en horizontal
+      const wStr =
+        this.act.id === 3 || this.act.id === 4
+          ? 0.16 + 0.08 * Math.sin(this.worldTime * 0.8)
+          : this.windStrength;
       for (const p of this.weatherParticles) {
         ctx.globalAlpha = Math.min(0.85, p.alpha * (1 + wStr * 0.55));
         if (p.kind === 'leaf') {
@@ -11027,7 +16848,7 @@ export class GameEngine {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.strokeStyle = '#d8d4c8';
-        const streakCount = 9;
+        const streakCount = this.act.id === 3 || this.act.id === 4 ? 5 : 9;
         for (let i = 0; i < streakCount; i++) {
           const speed = 520 + (i % 3) * 165;
           const seed = i * 211.7;
@@ -11052,64 +16873,8 @@ export class GameEngine {
       ctx.globalAlpha = 1;
       ctx.fillStyle = dustGrad;
       ctx.fillRect(0, offsetY + 535, viewW, viewH - (offsetY + 535));
-    } else if (this.act.id === 3) {
-      const { galeFactor, gustWave } = this.getAct3WindMetrics();
-
-      // Atmospheric polar wind haze surging during strong gusts
-      if (gustWave > 0.1) {
-        const haze = ctx.createLinearGradient(0, 0, viewW, 0);
-        const hazeAlpha = gustWave * 0.085;
-        haze.addColorStop(0, `rgba(216, 232, 246, ${hazeAlpha * 0.5})`);
-        haze.addColorStop(0.5, `rgba(216, 232, 246, ${hazeAlpha})`);
-        haze.addColorStop(1, `rgba(216, 232, 246, ${hazeAlpha * 0.35})`);
-        ctx.fillStyle = haze;
-        ctx.fillRect(0, 0, viewW, viewH);
-      }
-
-      // Dynamic wind-gust ribbons sweeping across Ushuaia
-      ctx.lineCap = 'round';
-      for (const p of this.weatherParticles) {
-        if (p.kind === 'wind_streak') {
-          const streakLen = p.length * (0.82 + galeFactor * 0.45);
-          const waveY = Math.sin(this.worldTime * 4.5 + p.phase) * (5 + gustWave * 6);
-          ctx.globalAlpha = Math.min(0.48, p.alpha * (0.65 + gustWave * 0.75));
-          ctx.strokeStyle = '#dfeef9';
-          ctx.lineWidth = p.size;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.quadraticCurveTo(
-            p.x + streakLen * 0.5,
-            p.y + waveY,
-            p.x + streakLen,
-            p.y + waveY * 0.35
-          );
-          ctx.stroke();
-        } else if (p.kind === 'snow') {
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = '#e5f0fa';
-          const stretchX = 1 + galeFactor * 0.65;
-          ctx.beginPath();
-          ctx.ellipse(
-            p.x,
-            p.y,
-            p.size * stretchX,
-            p.size * 0.85,
-            -0.18,
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
-        } else if (p.kind === 'frost_dust') {
-          const shimmer = 0.68 + 0.32 * Math.sin(this.worldTime * 3.4 + p.phase);
-          ctx.globalAlpha = p.alpha * shimmer;
-          ctx.fillStyle = p.phase > Math.PI ? '#b6cde0' : '#8fa2b5';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
     } else {
-      // Acto II y Acto Extra: Motas luminosas, partículas de polvo urbano y volantes sueltos
+      // Partículas urbanas residuales y volantes sueltos
       for (const p of this.weatherParticles) {
         if (p.kind === 'leaf') {
           const rot = Math.sin(this.worldTime * 3.1 + p.phase) * 0.9;

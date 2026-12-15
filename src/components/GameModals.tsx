@@ -193,13 +193,17 @@ export function GameOverModal({
   }, [onRetryCheckpoint]);
 
   const title =
-    actId === 4
-      ? 'Cercada por la Liga y la policía'
-      : actId === 3
-        ? 'Interceptado en el penal austral'
-        : actId === 2
-          ? 'Cercado en Recoleta'
-          : 'Derribado en la represión';
+    actId === 6
+      ? 'Detenido antes de tiempo en Fitz Roy'
+      : actId === 5
+        ? 'Cercadas en Puerto San Julián'
+        : actId === 4
+          ? 'Cercado en el paso a Chile'
+          : actId === 3
+            ? 'Interceptado en el penal austral'
+            : actId === 2
+              ? 'Cercado en Recoleta'
+              : 'Derribado en la represión';
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0d0b0a]/88 flex items-center justify-center p-4 sm:p-6">
@@ -278,6 +282,7 @@ interface ActCompleteModalProps {
   dilemmaOutcome?: string;
   newlyUnlockedBadges: BadgeId[];
   onNextAct: () => void;
+  onReplayAct?: () => void;
   onBackTitle: () => void;
 }
 
@@ -354,6 +359,7 @@ export function ActCompleteModal({
   dilemmaOutcome,
   newlyUnlockedBadges,
   onNextAct,
+  onReplayAct,
   onBackTitle,
 }: ActCompleteModalProps) {
   useEffect(() => {
@@ -362,12 +368,16 @@ export function ActCompleteModal({
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'BUTTON') return;
         e.preventDefault();
-        onNextAct();
+        if (act.isExtraAct) {
+          onBackTitle();
+        } else {
+          onNextAct();
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onNextAct]);
+  }, [act.isExtraAct, onNextAct, onBackTitle]);
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0d0b0a]/90 flex items-center justify-center p-3 sm:p-6">
@@ -393,11 +403,11 @@ export function ActCompleteModal({
                 {rescuedCount}/3
               </div>
             </div>
-          ) : act.id === 4 ? (
+          ) : act.id === 5 ? (
             <div>
-              <div className="text-xs text-[#cbbda9]">Adhesiones</div>
+              <div className="text-xs text-[#cbbda9]">Compañeras</div>
               <div className="font-mono tabular-nums text-base font-semibold text-[#f3ece2]">
-                {rescuedCount}/3
+                {rescuedCount}/4
               </div>
             </div>
           ) : (
@@ -416,9 +426,10 @@ export function ActCompleteModal({
           </div>
         </div>
 
-        {act.id === 4 && (
+        {act.id === 3 && (
           <p className="text-xs sm:text-sm text-[#ddd1c1] bg-[#201914] border border-[#e09f3e]/25 rounded-md px-3.5 py-2.5 mb-4 leading-relaxed">
-            La convergencia de la FORA, los grupos libertarios junto a Salvadora Medina Onrubia, el Partido Socialista y el Partido Comunista conquistó el indulto presidencial del 14 de abril de 1930.
+            <span className="text-[#e09f3e] font-semibold">Próximo capítulo — Acto IV: </span>
+            Estancia La Anita y el cerco del 10° de Caballería en el sur (7–10 de diciembre de 1921).
           </p>
         )}
 
@@ -432,20 +443,45 @@ export function ActCompleteModal({
         <NewlyUnlockedBadgesBlock badgeIds={newlyUnlockedBadges} />
 
         <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onBackTitle}
-            className="px-4 py-2.5 min-h-[42px] text-xs font-medium text-[#cbbda9] border border-[#f3ece2]/15 rounded-md cursor-pointer"
-          >
-            Menú principal
-          </button>
-          <button
-            type="button"
-            onClick={onNextAct}
-            className="px-6 py-2.5 min-h-[42px] text-sm font-semibold text-[#f3ece2] bg-[#b52222] hover:bg-[#c82828] rounded-md cursor-pointer"
-          >
-            {act.id === 4 ? 'Rejugar Acto Extra' : `Continuar al Acto ${act.id === 1 ? 'II' : 'III'}`}
-          </button>
+          {act.isExtraAct ? (
+            <>
+              {onReplayAct ? (
+                <button
+                  type="button"
+                  onClick={onReplayAct}
+                  className="px-4 py-2.5 min-h-[42px] text-xs font-medium text-[#cbbda9] hover:text-[#f3ece2] border border-[#f3ece2]/15 rounded-md cursor-pointer"
+                >
+                  Rejugar {act.roman}
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={onBackTitle}
+                className="px-6 py-2.5 min-h-[42px] text-sm font-semibold text-[#f3ece2] bg-[#b52222] hover:bg-[#c82828] rounded-md cursor-pointer"
+              >
+                Menú principal
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onBackTitle}
+                className="px-4 py-2.5 min-h-[42px] text-xs font-medium text-[#cbbda9] border border-[#f3ece2]/15 rounded-md cursor-pointer"
+              >
+                Menú principal
+              </button>
+              <button
+                type="button"
+                onClick={onNextAct}
+                className="px-6 py-2.5 min-h-[42px] text-sm font-semibold text-[#f3ece2] bg-[#b52222] hover:bg-[#c82828] rounded-md cursor-pointer"
+              >
+                Continuar al Acto {act.id === 1 ? 'II' : act.id === 2 ? 'III' : 'IV'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -458,7 +494,6 @@ interface VictoryModalProps {
   wasDetected: boolean;
   dilemmaOutcome?: string;
   newlyUnlockedBadges: BadgeId[];
-  onPlayExtraAct: () => void;
   onPlayAgain: () => void;
   onBackTitle: () => void;
 }
@@ -469,7 +504,6 @@ export function VictoryModal({
   wasDetected,
   dilemmaOutcome,
   newlyUnlockedBadges,
-  onPlayExtraAct,
   onPlayAgain,
   onBackTitle,
 }: VictoryModalProps) {
@@ -479,12 +513,12 @@ export function VictoryModal({
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'BUTTON') return;
         e.preventDefault();
-        onPlayExtraAct();
+        onBackTitle();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onPlayExtraAct]);
+  }, [onBackTitle]);
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0b1118]/92 flex items-center justify-center p-3 sm:p-6">
@@ -508,7 +542,7 @@ export function VictoryModal({
 
         <div className="bg-[#0e151d] border border-[#e09f3e]/25 rounded-md p-4 mb-5 space-y-2.5 text-xs sm:text-sm text-[#c7d5e4] leading-relaxed">
           <div className="font-display text-sm sm:text-base font-bold text-[#e09f3e]">
-            Lo que ocurrió después (1918–1956)
+            Crónica posterior (1921–1923)
           </div>
           {HISTORICAL_EPILOGUE.sections.map((sec) => (
             <p key={sec.period}>
@@ -520,7 +554,7 @@ export function VictoryModal({
 
         <div className="grid grid-cols-3 gap-4 border-y border-[#f3ece2]/12 py-4 mb-5">
           <div>
-            <div className="text-xs text-[#9eb2c7]">Duración Acto III</div>
+            <div className="text-xs text-[#9eb2c7]">Duración final</div>
             <div className="font-mono tabular-nums text-lg font-semibold text-[#f3ece2]">
               {elapsedSeconds}s
             </div>
@@ -541,39 +575,21 @@ export function VictoryModal({
 
         <NewlyUnlockedBadgesBlock badgeIds={newlyUnlockedBadges} />
 
-        <div className="mb-5 border border-[#e09f3e]/50 bg-[#1c1614] rounded-md p-3.5">
-          <div className="text-xs font-semibold text-[#e09f3e] mb-1">
-            Capítulo adicional desbloqueado
-          </div>
-          <p className="text-xs sm:text-sm text-[#e4d9ca] leading-relaxed">
-            Ahora podés jugar el <strong className="text-[#f3ece2]">Acto extra: Campaña por la liberación (1920–1930)</strong>, también disponible desde el menú principal.
-          </p>
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
+            onClick={onPlayAgain}
+            className="px-4 py-2.5 min-h-[42px] text-xs font-medium text-[#f3ece2] bg-[#1e2936] hover:bg-[#273546] border border-[#f3ece2]/20 rounded-md cursor-pointer"
+          >
+            Rejugar desde Acto I
+          </button>
+          <button
+            type="button"
             onClick={onBackTitle}
-            className="px-4 py-2.5 min-h-[42px] text-xs font-medium text-[#cbd7e4] border border-[#f3ece2]/15 rounded-md cursor-pointer"
+            className="px-5 py-2.5 min-h-[42px] text-sm font-semibold text-[#f3ece2] bg-[#b52222] hover:bg-[#c82828] rounded-md cursor-pointer"
           >
             Volver al título
           </button>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onPlayAgain}
-              className="px-4 py-2.5 min-h-[42px] text-xs font-medium text-[#f3ece2] bg-[#1e2936] hover:bg-[#273546] border border-[#f3ece2]/20 rounded-md cursor-pointer"
-            >
-              Rejugar desde Acto I
-            </button>
-            <button
-              type="button"
-              onClick={onPlayExtraAct}
-              className="px-5 py-2.5 min-h-[42px] text-sm font-semibold text-[#f3ece2] bg-[#b52222] hover:bg-[#c82828] rounded-md cursor-pointer"
-            >
-              Jugar Acto extra
-            </button>
-          </div>
         </div>
 
         <div className="mt-5 pt-3.5 border-t border-[#f3ece2]/10 flex justify-center">

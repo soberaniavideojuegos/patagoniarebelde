@@ -255,7 +255,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
       accent: '#c82828',
       lampGlow: '#e8a848',
     },
-    worldWidth: 10500,
+    worldWidth: 16400,
     spawn: { x: 100, y: 540 },
     openingDialogue: [
       {
@@ -297,8 +297,12 @@ export const ACTS: Record<ActId, ActDefinition> = {
         text: 'Facón Grande resiste hacia el norte, cerca de Estación Jaramillo. ¡La columna entera está lista para marchar!',
       },
     ],
+    mountedPatrolZones: [
+      { id: 'patrol_steppe_1', triggerX: 4460, endX: 8640, coatStyle: 'tordillo' },
+      { id: 'patrol_steppe_2', triggerX: 10300, endX: 14460, coatStyle: 'dark' },
+    ],
     platforms: [
-      { id: 'g2', x: 0, y: 600, w: 10500, h: 140, kind: 'ground' },
+      { id: 'g2', x: 0, y: 600, w: 16400, h: 140, kind: 'ground' },
 
       // Tramo 1: Cruce de la Estepa (tramo amplio y abierto para galopar)
       { id: 'tr2_1', x: 1460, y: 558, w: 112, h: 42, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
@@ -309,28 +313,32 @@ export const ACTS: Record<ActId, ActDefinition> = {
       { id: 's2_1', x: 3045, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
       { id: 'b2_3', x: 4050, y: 542, w: 130, h: 58, kind: 'barricade', propStyle: 'cart', grabbable: true },
 
-      // Estepa abierta entre Bella Vista y La Flor
-      { id: 'tr2_2', x: 5100, y: 558, w: 112, h: 42, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      // Persecución 1 — Estepa abierta entre Bella Vista y La Flor (~4180 px: 2 zanjas + 3 tranqueras + aguada intermedia)
+      { id: 'tr2_2', x: 5780, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'tr2_2b', x: 6960, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'tr2_2c', x: 8160, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
 
       // Tramo 3: Estancia La Flor
-      { id: 'b2_4', x: 6650, y: 540, w: 125, h: 60, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 'b2_4', x: 9560, y: 540, w: 125, h: 60, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
 
-      // Estepa abierta entre La Flor y El Tero
-      { id: 'tr2_3', x: 7840, y: 558, w: 112, h: 42, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      // Persecución 2 — Estepa abierta entre La Flor y El Tero (~4160 px: 3 tranqueras + 2 zanjones + aguada intermedia)
+      { id: 'tr2_3', x: 11020, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'tr2_3b', x: 12840, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'tr2_3c', x: 13980, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
 
       // Tramo 4: Estancia El Tero (carro + galpón bajo de esquila + fardos)
-      { id: 'b2_5', x: 8790, y: 538, w: 135, h: 62, kind: 'barricade', propStyle: 'cart', grabbable: true },
-      { id: 's2_2', x: 8970, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
-      { id: 'b2_6', x: 9585, y: 540, w: 130, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
+      { id: 'b2_5', x: 14690, y: 538, w: 135, h: 62, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 's2_2', x: 14870, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b2_6', x: 15485, y: 540, w: 130, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
     ],
     shadows: [
       { id: 'sh2_1', x: 820, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
       { id: 'sh2_2', x: 2700, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
       { id: 'sh2_shed1', x: 3070, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
       { id: 'sh2_3', x: 4480, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
-      { id: 'sh2_4', x: 6010, y: 518, w: 106, h: 82, label: 'Fardos de lana', coverKind: 'wool_bales' },
-      { id: 'sh2_5', x: 7590, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
-      { id: 'sh2_shed2', x: 8995, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
+      { id: 'sh2_4', x: 8920, y: 518, w: 106, h: 82, label: 'Fardos de lana', coverKind: 'wool_bales' },
+      { id: 'sh2_5', x: 10500, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh2_shed2', x: 14895, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
     ],
     guards: [
       // Tramo 1: Patrulla rural en la estepa abierta
@@ -340,21 +348,22 @@ export const ACTS: Record<ActId, ActDefinition> = {
       { id: 'g2_2', x: 3175, y: 600, minX: 3040, maxX: 3340, speed: 92, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
       { id: 'g2_2b', x: 3470, y: 600, minX: 3345, maxX: 3580, speed: 94, visionRange: 210, dir: -1, kind: 'police', hp: 3 },
 
-      // Tramo 3: Estancia La Flor + patrulla en la estepa
-      { id: 'g2_3', x: 6270, y: 600, minX: 6150, maxX: 6420, speed: 96, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
-      { id: 'g2_3b', x: 6490, y: 600, minX: 6360, maxX: 6590, speed: 95, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
-      { id: 'g2_4', x: 8360, y: 600, minX: 8235, maxX: 8490, speed: 94, visionRange: 215, dir: -1, kind: 'police', hp: 2 },
+      // Tramo 3: Estancia La Flor + salida antes del segundo tramo de persecución
+      { id: 'g2_3', x: 9180, y: 600, minX: 9060, maxX: 9330, speed: 96, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
+      { id: 'g2_3b', x: 9400, y: 600, minX: 9270, maxX: 9500, speed: 95, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
+      { id: 'g2_4', x: 10060, y: 600, minX: 9970, maxX: 10150, speed: 94, visionRange: 210, dir: -1, kind: 'police', hp: 2 },
 
       // Tramo 4: Estancia El Tero (Liga tirador + policía con escudo)
-      { id: 'g2_5', x: 9110, y: 600, minX: 8970, maxX: 9275, speed: 100, visionRange: 225, dir: -1, kind: 'liga', hp: 3, isShooter: true },
-      { id: 'g2_5b', x: 9410, y: 600, minX: 9280, maxX: 9525, speed: 98, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
+      { id: 'g2_5', x: 15010, y: 600, minX: 14870, maxX: 15175, speed: 100, visionRange: 225, dir: -1, kind: 'liga', hp: 3, isShooter: true },
+      { id: 'g2_5b', x: 15310, y: 600, minX: 15180, maxX: 15425, speed: 98, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
     ],
     hazards: [
       { id: 'haz2_1', x: 1080, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
-      { id: 'haz2_2', x: 4720, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
-      { id: 'haz2_3', x: 5450, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
-      { id: 'haz2_4', x: 7360, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
-      { id: 'haz2_5', x: 8090, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
+      { id: 'haz2_2', x: 5050, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
+      { id: 'haz2_2b', x: 7580, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
+      { id: 'haz2_4', x: 10180, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado de campo' },
+      { id: 'haz2_5', x: 11680, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
+      { id: 'haz2_6', x: 13440, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón seco' },
     ],
     allies: [
       // Peón abanderado en el fogón inicial (los peones de cada estancia aguardan junto a su galpón de esquila)
@@ -400,10 +409,10 @@ export const ACTS: Record<ActId, ActDefinition> = {
       },
       { id: 'med2_1', x: 4100, y: 512, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
 
-      // Estepa abierta 2→3: aguada de descanso
+      // Estepa abierta 2→3: aguada de descanso intermedia
       {
         id: 'tr_water_2',
-        x: 4910,
+        x: 6420,
         y: 560,
         w: 64,
         h: 40,
@@ -412,11 +421,11 @@ export const ACTS: Record<ActId, ActDefinition> = {
       },
 
       // Tramo 3: Estancia La Flor (2/3)
-      { id: 'br2_2', x: 5810, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
-      { id: 'sp2_3', x: 5890, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'br2_2', x: 8720, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
+      { id: 'sp2_3', x: 8800, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
       {
         id: 'estancia_2',
-        x: 6980,
+        x: 9890,
         y: 536,
         w: 58,
         h: 64,
@@ -425,10 +434,10 @@ export const ACTS: Record<ActId, ActDefinition> = {
         requiredForExit: true,
       },
 
-      // Estepa abierta 3→4: aguada de descanso
+      // Estepa abierta 3→4: aguada de descanso intermedia
       {
         id: 'tr_water_3',
-        x: 7490,
+        x: 12280,
         y: 560,
         w: 64,
         h: 40,
@@ -437,12 +446,12 @@ export const ACTS: Record<ActId, ActDefinition> = {
       },
 
       // Tramo 4: Estancia El Tero (3/3) y salida hacia Jaramillo
-      { id: 'sp2_4', x: 8660, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
-      { id: 'med2_2', x: 9085, y: 454, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
-      { id: 'sp2_5', x: 9760, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'sp2_4', x: 14560, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med2_2', x: 14985, y: 454, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
+      { id: 'sp2_5', x: 15660, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
       {
         id: 'estancia_3',
-        x: 9980,
+        x: 15880,
         y: 536,
         w: 58,
         h: 64,
@@ -452,7 +461,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
       },
       {
         id: 'exit2',
-        x: 10240,
+        x: 16140,
         y: 480,
         w: 130,
         h: 120,
@@ -464,8 +473,8 @@ export const ACTS: Record<ActId, ActDefinition> = {
     checkpoints: [
       { id: 'cp2_1', x: 100, y: 600, sceneName: 'Cruce de la Estepa' },
       { id: 'cp2_2', x: 2480, y: 600, sceneName: 'Estancia Bella Vista' },
-      { id: 'cp2_3', x: 5740, y: 600, sceneName: 'Estancia La Flor' },
-      { id: 'cp2_4', x: 8580, y: 600, sceneName: 'Estancia El Tero' },
+      { id: 'cp2_3', x: 8670, y: 600, sceneName: 'Estancia La Flor' },
+      { id: 'cp2_4', x: 14480, y: 600, sceneName: 'Estancia El Tero' },
     ],
     dialogueTriggers: [
       {
@@ -513,225 +522,230 @@ export const ACTS: Record<ActId, ActDefinition> = {
   3: {
     id: 3,
     roman: 'Acto III',
-    title: 'La Fuga del Fin del Mundo',
-    subtitle: 'Evasión del Penal de Ushuaia',
-    dateLabel: 'Noviembre de 1918',
-    locationLabel: 'Tierra del Fuego · Canal Beagle',
-    backdropUrl: '/src/assets/images/act3_ushuaia_prison_1918_1795110415856.jpg',
+    title: 'Estación Tehuelches y Jaramillo',
+    subtitle: 'José «Facón Grande» Font · Columna del Norte',
+    dateLabel: '20 – 22 de diciembre de 1921',
+    locationLabel: 'Estación Tehuelches · Cañadón · Estación Jaramillo',
+    backdropUrl: '/src/assets/images/act3_jaramillo_railway_1921_1796908679585.jpg',
+    hasWarmthMechanic: false,
+    playerVariant: 'facon_grande',
     historicalBrief:
-      'Nueve años de aislamiento en el presidio austral. Con ayuda de Apolinario Barrera y otros reclusos solidarios, Simón abre los tres pabellones bajo la ventisca rumbo al Canal Beagle.',
+      'En diciembre de 1921, José «Facón Grande» Font conduce a los carreros y peones del ramal de Puerto Deseado hacia el encuentro con el 10° de Caballería. Entre Estación Tehuelches, el tren militar y el cañadón rumbo a Estación Jaramillo, la columna enfrenta fusiles Mauser y una falsa promesa de tregua.',
     objectiveSummary:
-      'Sigue el mapa clandestino, abriga tu paso, sabotea reflectores o roba la llave de cada celador hasta abordar el bote en el Beagle.',
+      'Avanza a pie junto a las vías, reagrupa a los carreros, supera el tren militar en Estación Tehuelches y llega al andén de Estación Jaramillo [E].',
     palette: {
-      skyTop: '#0b121a',
-      skyBottom: '#182636',
-      ground: '#16202b',
-      platform: '#2a394a',
-      platformTrim: '#8ca7be',
+      skyTop: '#242c33',
+      skyBottom: '#786c5c',
+      ground: '#2b241d',
+      platform: '#4d3b2c',
+      platformTrim: '#8b7355',
       accent: '#c82828',
-      lampGlow: '#e8b964',
+      lampGlow: '#e8a848',
     },
-    worldWidth: 6800,
-    spawn: { x: 100, y: 540 },
-    hasWarmthMechanic: true,
+    worldWidth: 9800,
+    spawn: { x: 100, y: 538 },
     openingDialogue: [
       {
-        speaker: 'apolinario',
-        name: 'Apolinario Barrera',
-        role: 'Red de fuga · Ushuaia',
-        text: 'Simón, en las pasarelas altas de los talleres dejamos el mapa clandestino de la fuga: consíguelo para saber qué celador lleva cada llave y dónde sabotear los reflectores.',
+        speaker: 'compa',
+        name: 'Carrero de Deseado',
+        role: 'Campamento de Carreros · 20 de diciembre de 1921',
+        text: 'Facón, desde las lomas de Tehuelches avisaron que viene un tren con tropa armada. Todos dicen que es policía brava traída por los estancieros.',
       },
       {
-        speaker: 'simon',
-        name: 'Simón Radowitzky',
-        role: 'Recluso N.° 155 · Ushuaia',
-        text: 'El frío corta el aliento. No nos alejemos demasiado de los braseros y esperemos el barrido de cada reflector antes de cruzar.',
+        speaker: 'facon',
+        name: 'José «Facón Grande» Font',
+        role: 'Delegado de la Columna del Norte',
+        text: 'No vamos a entregar a los muchachos sin pelear ni sin garantías. Reagrupemos a los carreros por la vía y veamos quién baja de esos vagones.',
       },
     ],
     closingDialogue: [
       {
-        speaker: 'apolinario',
-        name: 'Apolinario Barrera',
-        role: 'Canal Beagle',
-        text: '¡Sube al bote, Simón! Los remos están listos y la tormenta borra nuestras huellas en la nieve. ¡Zarpamos hacia aguas libres!',
+        speaker: 'narrator',
+        name: 'Andén de Estación Jaramillo',
+        role: '22 de diciembre de 1921',
+        text: 'Bajo la palabra de respetar la vida de los huelguistas que entregaran las armas, José «Facón Grande» Font descendió al andén de Jaramillo para evitar una matanza.',
       },
       {
-        speaker: 'simon',
-        name: 'Simón Radowitzky',
-        role: 'Hacia la libertad',
-        text: 'Ninguna cárcel del fin del mundo pudo doblegar nuestra voluntad. La solidaridad obrera volvió a abrir las rejas.',
+        speaker: 'facon',
+        name: 'José «Facón Grande» Font',
+        role: 'Frente al 10° de Caballería',
+        text: 'Yo respondo por mi gente, comandante. Que los peones vuelvan sanos a sus campamentos; acá damos la cara como hombres de palabra.',
+      },
+      {
+        speaker: 'narrator',
+        name: 'Memoria obrera de Santa Cruz',
+        role: 'Diciembre de 1921',
+        text: 'El teniente coronel Héctor Benigno Varela rompió la palabra empeñada apenas desarmó a la columna. Facón Grande y decenas de trabajadores fueron fusilados junto a las vías de Jaramillo.',
       },
     ],
     platforms: [
-      { id: 'g3', x: 0, y: 600, w: 6800, h: 140, kind: 'ice' },
+      { id: 'g3', x: 0, y: 600, w: 9800, h: 140, kind: 'ground' },
 
-      // Zona 1: Talleres y primer pabellón
-      { id: 'p3_1', x: 370, y: 510, w: 180, h: 24, kind: 'stone', grabbable: true, oneWay: true },
-      { id: 'p3_2', x: 620, y: 420, w: 220, h: 24, kind: 'stone', grabbable: true, oneWay: true },
-      { id: 'p3_3', x: 920, y: 335, w: 210, h: 24, kind: 'stone', grabbable: true, oneWay: true },
-      { id: 'p3_4', x: 1200, y: 460, w: 180, h: 24, kind: 'stone', grabbable: true, oneWay: true },
+      // Zona 1: Campamento de Carreros (elementos apoyados en tierra)
+      { id: 'p3_crates1', x: 760, y: 544, w: 92, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 'p3_cart1', x: 1320, y: 532, w: 124, h: 68, kind: 'barricade', propStyle: 'cart', grabbable: true, oneWay: true },
+      { id: 'p3_bales1', x: 1860, y: 544, w: 96, h: 56, kind: 'barricade', propStyle: 'wool_bales', grabbable: true, oneWay: true },
 
-      // Zona 2: Patio central con reflector 1
-      { id: 'p3_5', x: 1700, y: 520, w: 140, h: 80, kind: 'stone', grabbable: true },
-      { id: 'p3_6', x: 1920, y: 430, w: 220, h: 24, kind: 'stone', grabbable: true, oneWay: true },
-      { id: 'p3_7', x: 2220, y: 345, w: 240, h: 24, kind: 'stone', grabbable: true, oneWay: true },
-      { id: 'p3_8', x: 2540, y: 440, w: 210, h: 24, kind: 'stone', grabbable: true, oneWay: true },
-      { id: 'p3_9', x: 2840, y: 520, w: 140, h: 80, kind: 'stone', grabbable: true },
+      // Zona 2: Estación Tehuelches y el Tren Militar (10° de Caballería)
+      { id: 'p3_step1', x: 2740, y: 544, w: 94, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 'p3_cart2', x: 2940, y: 532, w: 122, h: 68, kind: 'barricade', propStyle: 'cart', grabbable: true, oneWay: true },
+      { id: 'p3_train_step', x: 3250, y: 536, w: 92, h: 64, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 'p3_wagon1', x: 3360, y: 474, w: 300, h: 126, kind: 'roof', propStyle: 'train_wagon', grabbable: true, oneWay: true },
+      { id: 'p3_wagon2', x: 3710, y: 474, w: 300, h: 126, kind: 'roof', propStyle: 'train_wagon', grabbable: true, oneWay: true },
+      { id: 'p3_loco', x: 4060, y: 468, w: 360, h: 132, kind: 'roof', propStyle: 'train_locomotive', grabbable: true, oneWay: true },
+      { id: 'p3_station_teh', x: 4680, y: 468, w: 290, h: 132, kind: 'roof', propStyle: 'station_tehuelches', grabbable: true, oneWay: true },
+      { id: 'p3_bales2', x: 5210, y: 542, w: 100, h: 58, kind: 'barricade', propStyle: 'wool_bales', grabbable: true, oneWay: true },
 
-      // Zona 3: Muralla exterior bajo la ventisca y reflector 2
-      { id: 'p3_10', x: 3260, y: 505, w: 180, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_11', x: 3530, y: 415, w: 220, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_12', x: 3840, y: 330, w: 240, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_13', x: 4170, y: 435, w: 200, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_14', x: 4460, y: 520, w: 140, h: 80, kind: 'ice', grabbable: true },
+      // Zona 3: Repliegue al Cañadón
+      { id: 'p3_cart3', x: 6120, y: 532, w: 122, h: 68, kind: 'barricade', propStyle: 'cart', grabbable: true, oneWay: true },
+      { id: 'p3_bales3', x: 7160, y: 544, w: 98, h: 56, kind: 'barricade', propStyle: 'wool_bales', grabbable: true, oneWay: true },
 
-      // Zona 4: Acantilados del Canal Beagle y muelle de fuga
-      { id: 'p3_15', x: 4920, y: 495, w: 190, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_16', x: 5200, y: 405, w: 220, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_17', x: 5510, y: 495, w: 190, h: 24, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_18', x: 5800, y: 520, w: 150, h: 80, kind: 'ice', grabbable: true },
-      { id: 'p3_18b', x: 6025, y: 535, w: 68, h: 22, kind: 'ice', grabbable: true, oneWay: true },
-      { id: 'p3_19', x: 6160, y: 575, w: 560, h: 35, kind: 'dock', grabbable: true },
+      // Zona 4: Andén de Estación Jaramillo
+      { id: 'p3_crates2', x: 8300, y: 544, w: 96, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 'p3_step2', x: 8655, y: 536, w: 74, h: 64, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 'p3_wagon3', x: 8740, y: 474, w: 240, h: 126, kind: 'roof', propStyle: 'train_wagon', grabbable: true, oneWay: true },
     ],
     shadows: [
-      { id: 'sh3_1', x: 240, y: 495, w: 100, h: 105, label: 'Taller' },
-      { id: 'sh3_2', x: 1570, y: 495, w: 100, h: 105, label: 'Contrafuerte' },
-      { id: 'sh3_3', x: 3120, y: 495, w: 100, h: 105, label: 'Muro norte' },
-      { id: 'sh3_4', x: 4770, y: 495, w: 110, h: 105, label: 'Roca costera' },
+      // Zona 1
+      { id: 'sh3_1', x: 520, y: 515, w: 120, h: 85, coverKind: 'overturned_cart' },
+      { id: 'sh3_2', x: 1020, y: 525, w: 100, h: 75, coverKind: 'wool_bales' },
+      { id: 'sh3_3', x: 1580, y: 515, w: 120, h: 85, coverKind: 'overturned_cart' },
+      { id: 'sh3_4', x: 2120, y: 518, w: 98, h: 82, coverKind: 'coiron' },
+      // Zona 2
+      { id: 'sh3_5', x: 2610, y: 515, w: 112, h: 85, coverKind: 'overturned_cart' },
+      { id: 'sh3_6', x: 3115, y: 520, w: 112, h: 80, coverKind: 'railway_crates' },
+      { id: 'sh3_7', x: 3630, y: 515, w: 105, h: 85, coverKind: 'railway_crates' },
+      { id: 'sh3_8', x: 4775, y: 515, w: 118, h: 85, coverKind: 'overturned_cart' },
+      { id: 'sh3_9', x: 5040, y: 522, w: 108, h: 78, coverKind: 'wool_bales' },
+      // Zona 3
+      { id: 'sh3_10', x: 5860, y: 518, w: 105, h: 82, coverKind: 'coiron' },
+      { id: 'sh3_11', x: 6320, y: 514, w: 118, h: 86, coverKind: 'canadon_rock' },
+      { id: 'sh3_12', x: 6890, y: 518, w: 108, h: 82, coverKind: 'coiron' },
+      { id: 'sh3_13', x: 7440, y: 514, w: 118, h: 86, coverKind: 'canadon_rock' },
+      // Zona 4
+      { id: 'sh3_14', x: 8040, y: 518, w: 112, h: 82, coverKind: 'railway_crates' },
+      { id: 'sh3_15', x: 8535, y: 518, w: 104, h: 82, coverKind: 'coiron' },
+      { id: 'sh3_16', x: 9010, y: 515, w: 118, h: 85, coverKind: 'overturned_cart' },
     ],
     guards: [
-      { id: 'w3_1', x: 640, y: 600, minX: 400, maxX: 980, speed: 86, visionRange: 205, dir: 1, kind: 'warden', hp: 2, keyGateId: 'gate_workshop' },
-      // Guardia reforzada del Patio de Piedra (Zona 2)
-      { id: 'w3_2a', x: 1940, y: 600, minX: 1865, maxX: 2220, speed: 92, visionRange: 210, dir: -1, kind: 'warden', hp: 3 },
-      { id: 'w3_2', x: 2240, y: 600, minX: 1940, maxX: 2560, speed: 92, visionRange: 215, dir: -1, kind: 'warden', hp: 3, hasShield: true },
-      { id: 'w3_2b', x: 2640, y: 600, minX: 2360, maxX: 2815, speed: 98, visionRange: 215, dir: 1, kind: 'warden', hp: 3, keyGateId: 'gate_yard' },
-      { id: 'w3_3', x: 2340, y: 345, minX: 2240, maxX: 2440, speed: 78, visionRange: 170, dir: 1, kind: 'warden', hp: 2 },
-      // Celadores de la Muralla Exterior (Zona 3)
-      { id: 'w3_4a', x: 3480, y: 600, minX: 3300, maxX: 3820, speed: 94, visionRange: 215, dir: -1, kind: 'warden', hp: 3, hasShield: true },
-      { id: 'w3_4', x: 3860, y: 600, minX: 3560, maxX: 4160, speed: 98, visionRange: 235, dir: -1, kind: 'warden', hp: 3, isShooter: true },
-      { id: 'w3_4b', x: 4240, y: 600, minX: 3960, maxX: 4435, speed: 102, visionRange: 220, dir: 1, kind: 'warden', hp: 3, keyGateId: 'gate_outer' },
-      { id: 'w3_5', x: 3960, y: 330, minX: 3860, maxX: 4060, speed: 82, visionRange: 175, dir: -1, kind: 'warden', hp: 2 },
-      { id: 'w3_6', x: 5340, y: 600, minX: 4950, maxX: 5760, speed: 105, visionRange: 245, dir: -1, kind: 'warden', hp: 3, isShooter: true },
+      // Zona 1: Avanzadilla exploradora del 10° de Caballería
+      { id: 's3_1', x: 880, y: 600, minX: 660, maxX: 1220, speed: 84, visionRange: 215, dir: -1, kind: 'soldier', hp: 2 },
+      { id: 's3_2', x: 1420, y: 600, minX: 1240, maxX: 1740, speed: 88, visionRange: 225, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+      { id: 's3_3', x: 2040, y: 600, minX: 1880, maxX: 2380, speed: 92, visionRange: 220, dir: -1, kind: 'soldier', hp: 3, hasShield: true },
+
+      // Zona 2: Tren militar y Estación Tehuelches
+      { id: 's3_4', x: 2920, y: 600, minX: 2740, maxX: 3180, speed: 92, visionRange: 230, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+      { id: 's3_5', x: 3540, y: 600, minX: 3340, maxX: 3820, speed: 94, visionRange: 235, dir: -1, kind: 'soldier', hp: 4, hasShield: true },
+      { id: 's3_6', x: 3860, y: 474, minX: 3740, maxX: 3980, speed: 78, visionRange: 210, dir: -1, kind: 'soldier', hp: 2, isShooter: true },
+      { id: 's3_7', x: 4160, y: 600, minX: 3920, maxX: 4380, speed: 96, visionRange: 245, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+      { id: 's3_mg', x: 4542, y: 600, minX: 4532, maxX: 4554, speed: 42, visionRange: 235, dir: -1, kind: 'soldier', hp: 3, isMgGunner: true },
+      { id: 's3_8', x: 4840, y: 600, minX: 4680, maxX: 5060, speed: 96, visionRange: 235, dir: -1, kind: 'soldier', hp: 4, hasShield: true },
+      { id: 's3_9', x: 5320, y: 600, minX: 5120, maxX: 5440, speed: 100, visionRange: 245, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+
+      // Zona 3: Persecución y cierre del cañadón
+      { id: 's3_10', x: 6560, y: 600, minX: 6260, maxX: 6720, speed: 94, visionRange: 235, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+      { id: 's3_11', x: 7060, y: 600, minX: 6880, maxX: 7380, speed: 98, visionRange: 230, dir: -1, kind: 'soldier', hp: 3, hasShield: true },
+      { id: 's3_12', x: 7420, y: 600, minX: 7220, maxX: 7560, speed: 102, visionRange: 245, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+
+      // Zona 4: Guardia del desvío de Estación Jaramillo
+      { id: 's3_13', x: 8260, y: 600, minX: 8080, maxX: 8540, speed: 98, visionRange: 235, dir: -1, kind: 'soldier', hp: 4, hasShield: true },
+      { id: 's3_14', x: 8680, y: 600, minX: 8460, maxX: 8960, speed: 104, visionRange: 250, dir: -1, kind: 'soldier', hp: 4, isShooter: true },
+      { id: 's3_15', x: 9160, y: 600, minX: 8980, maxX: 9320, speed: 104, visionRange: 245, dir: -1, kind: 'soldier', hp: 4, isShooter: true },
     ],
     hazards: [
-      { id: 'haz3_1', x: 2070, y: 582, w: 68, h: 18, kind: 'barbed_wire', label: 'Alambre de púas' },
-      { id: 'haz3_2', x: 3670, y: 582, w: 72, h: 18, kind: 'barbed_wire', label: 'Alambre de púas' },
-      { id: 'haz3_3', x: 5975, y: 580, w: 165, h: 20, kind: 'cliff_gap', label: 'Escollo helado del Beagle' },
+      { id: 'haz3_1', x: 1480, y: 584, w: 72, h: 16, kind: 'dry_gully', label: 'Zanjón seco' },
+      { id: 'haz3_3', x: 6000, y: 584, w: 78, h: 16, kind: 'dry_gully', label: 'Cañadón seco' },
+      { id: 'haz3_4', x: 6760, y: 584, w: 82, h: 16, kind: 'dry_gully', label: 'Cañadón seco' },
+      { id: 'haz3_5', x: 7590, y: 584, w: 78, h: 16, kind: 'dry_gully', label: 'Zanjón de las vías' },
     ],
     allies: [
-      // Reclusos solidarios en los talleres, patio central y muralla exterior
-      { id: 'w3_ally1', x: 180, y: 600, minX: 120, maxX: 260, kind: 'prisoner', rallied: true },
-      { id: 'w3_ally2', x: 1510, y: 600, minX: 1490, maxX: 2950, kind: 'prisoner', rallied: false },
-      { id: 'w3_ally2b', x: 1545, y: 600, minX: 1500, maxX: 2950, kind: 'prisoner', rallied: false },
-      { id: 'w3_ally3', x: 3145, y: 600, minX: 3120, maxX: 4590, kind: 'prisoner', rallied: false },
-      { id: 'w3_ally3b', x: 3178, y: 600, minX: 3130, maxX: 4590, kind: 'prisoner', rallied: false },
+      { id: 'w3_ally1', x: 210, y: 600, minX: 120, maxX: 480, kind: 'banner', rallied: true, hasFlag: true },
+      { id: 'w3_ally2', x: 460, y: 600, minX: 380, maxX: 2380, kind: 'fighter', rallied: false },
+      { id: 'w3_ally3', x: 960, y: 600, minX: 820, maxX: 2380, kind: 'fighter', rallied: false },
+      { id: 'w3_ally4', x: 1740, y: 600, minX: 1560, maxX: 2440, kind: 'fighter', rallied: false },
+      { id: 'w3_ally5', x: 4590, y: 600, minX: 4480, maxX: 5540, kind: 'fighter', rallied: false },
+      { id: 'w3_ally6', x: 5760, y: 600, minX: 5680, maxX: 7560, kind: 'fighter', rallied: false },
     ],
     cavalry: [],
-    searchlights: [
-      {
-        id: 'sl1',
-        originX: 2180,
-        originY: 130,
-        groundY: 600,
-        minAngle: -0.62,
-        maxAngle: 0.58,
-        sweepSpeed: 0.92,
-        beamWidth: 120,
-        phase: 0,
-      },
-      {
-        id: 'sl2',
-        originX: 3780,
-        originY: 130,
-        groundY: 600,
-        minAngle: -0.64,
-        maxAngle: 0.56,
-        sweepSpeed: 1.05,
-        beamWidth: 125,
-        phase: 1.6,
-      },
-      {
-        id: 'sl3',
-        originX: 5380,
-        originY: 135,
-        groundY: 600,
-        minAngle: -0.66,
-        maxAngle: 0.54,
-        sweepSpeed: 1.12,
-        beamWidth: 125,
-        phase: 2.9,
-      },
-    ],
+    searchlights: [],
     interactables: [
-      { id: 'sp3_1', x: 295, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
-      { id: 'hist3_map', x: 700, y: 370, w: 40, h: 50, kind: 'historic_object', label: 'Examinar mapa clandestino de la fuga' },
-      { id: 'lev3_1', x: 1005, y: 285, w: 42, h: 50, kind: 'lever', label: 'Abrir reja de los talleres', targetGateId: 'gate_workshop' },
-      { id: 'braz3_1', x: 1120, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Calentarse en el brasero' },
-      { id: 'hist3_coat', x: 1265, y: 410, w: 38, h: 50, kind: 'historic_object', label: 'Vestir chaquetón de celador oculto' },
-      { id: 'sp3_2', x: 1620, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
-      { id: 'fuse3_1', x: 2010, y: 380, w: 34, h: 50, kind: 'fusebox', label: 'Sabotear tablero del reflector sur', targetSearchlightId: 'sl1' },
-      { id: 'lev3_2', x: 2320, y: 295, w: 42, h: 50, kind: 'lever', label: 'Abrir portón del patio', targetGateId: 'gate_yard' },
-      { id: 'braz3_2', x: 2740, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Calentarse en el brasero' },
-      { id: 'med3_1', x: 2880, y: 490, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de enfermería (+2 Vitalidad)' },
-      { id: 'sp3_3', x: 3190, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
-      { id: 'fuse3_2', x: 3615, y: 365, w: 34, h: 50, kind: 'fusebox', label: 'Sabotear tablero del reflector oeste', targetSearchlightId: 'sl2' },
-      { id: 'lev3_3', x: 3940, y: 280, w: 42, h: 50, kind: 'lever', label: 'Abrir muralla exterior', targetGateId: 'gate_outer' },
-      { id: 'braz3_3', x: 4380, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Calentarse en el brasero' },
-      { id: 'sp3_4', x: 4840, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
-      { id: 'fuse3_3', x: 5000, y: 445, w: 34, h: 50, kind: 'fusebox', label: 'Sabotear tablero del reflector del Beagle', targetSearchlightId: 'sl3' },
-      { id: 'med3_2', x: 5260, y: 375, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de enfermería (+2 Vitalidad)' },
-      { id: 'braz3_4', x: 5690, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Calentarse en el brasero' },
-      { id: 'boat_exit', x: 6460, y: 505, w: 110, h: 75, kind: 'escape_boat', label: 'Abordar el bote de Apolinario' },
+      { id: 'sp3_1', x: 280, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'hist3_camp', x: 355, y: 540, w: 54, h: 60, kind: 'historic_object', label: 'Leer parte del campamento de carreros' },
+      { id: 'sp3_2', x: 1180, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med3_1', x: 2290, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín del campamento (+2 Vitalidad)' },
+
+      { id: 'sp3_3', x: 2740, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'sp3_4', x: 4415, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med3_2', x: 4990, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín ferroviario (+2 Vitalidad)' },
+      { id: 'sig3_retreat', x: 5492, y: 540, w: 54, h: 60, kind: 'retreat_signal', label: 'Dar señal de repliegue hacia el cañadón' },
+
+      { id: 'sp3_5', x: 6465, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med3_3', x: 7365, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín del cañadón (+2 Vitalidad)' },
+
+      { id: 'sp3_6', x: 7940, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'exit3', x: 9380, y: 468, w: 290, h: 132, kind: 'exit_door', label: 'Entrar al andén de Estación Jaramillo' },
     ],
-    gates: [
-      { id: 'gate_workshop', x: 1450, y: 140, w: 28, h: 460, open: false },
-      { id: 'gate_yard', x: 3030, y: 140, w: 28, h: 460, open: false },
-      { id: 'gate_outer', x: 4660, y: 140, w: 28, h: 460, open: false },
-    ],
+    gates: [],
     checkpoints: [
-      { id: 'cp3_1', x: 100, y: 600, sceneName: 'Talleres del Presidio' },
-      { id: 'cp3_2', x: 1530, y: 600, sceneName: 'Patio de Piedra' },
-      { id: 'cp3_3', x: 3100, y: 600, sceneName: 'Muralla y Ventisca' },
-      { id: 'cp3_4', x: 4740, y: 600, sceneName: 'Acantilados del Beagle' },
+      { id: 'cp3_1', x: 100, y: 600, sceneName: 'Campamento de Carreros' },
+      { id: 'cp3_2', x: 2520, y: 600, sceneName: 'Estación Tehuelches y Tren Militar' },
+      { id: 'cp3_3', x: 5620, y: 600, sceneName: 'Repliegue al Cañadón' },
+      { id: 'cp3_4', x: 7820, y: 600, sceneName: 'Andén de Estación Jaramillo' },
     ],
     dialogueTriggers: [
       {
-        id: 'dt3_1',
-        x: 4745,
+        id: 'dt3_tehuelches',
+        x: 2560,
         lines: [
           {
-            speaker: 'apolinario',
-            name: 'Apolinario Barrera',
-            role: 'Costa del Canal Beagle',
-            text: '¡Ya casi salimos, Simón! El último reflector barre la escollera y los celadores patrullan la nieve. Calienta las manos en el brasero y corre al muelle.',
+            speaker: 'compa',
+            name: 'Peón de vía',
+            role: 'Acceso a Estación Tehuelches',
+            text: '¡No es la policía, Font! Es el 10° de Caballería del Ejército, y bajaron una ametralladora en las vías. Tomá este revólver: tiene apenas 3 balas; cuando se acaben, volvemos a tirar piedras.',
+          },
+          {
+            speaker: 'facon',
+            name: 'José «Facón Grande» Font',
+            role: 'Columna del Norte · Estación Tehuelches',
+            text: 'Si ya trajeron tropa de línea con ametralladora pesada, cubrite debajo de las ráfagas [S] o flanqueá por los techos de los vagones para silenciarla.',
+          },
+        ],
+      },
+      {
+        id: 'dt3_jaramillo',
+        x: 7870,
+        lines: [
+          {
+            speaker: 'facon',
+            name: 'José «Facón Grande» Font',
+            role: 'Rumbo a Estación Jaramillo',
+            text: 'Ahí está el desvío de Estación Jaramillo. Ya enviaron recado de parlamentar en el andén. Último tramo, compañero: pasemos con cautela hasta la estación.',
           },
         ],
       },
     ],
     dilemmas: [
       {
-        id: 'dil3_presos',
-        triggerX: 3090,
-        actLabel: 'Acto III · Noviembre de 1918 · Pabellón Exterior',
-        title: 'Las celdas del pabellón',
+        id: 'dil3_tregua',
+        triggerX: 5680,
+        actLabel: 'Acto III · 21 de diciembre de 1921 · Cañadón de Tehuelches',
+        title: 'Ejército Nacional y promesa de tregua',
         context:
-          'Al cruzar el portón hacia la muralla exterior, escuchas golpes apagados tras los cerrojos del anexo. Otros presos aguardan una señal para sumarse a la evasión bajo la ventisca.',
+          'Tras superar Estación Tehuelches comprendes que enfrentan a tropas regulares del 10° de Caballería. Un emisario ofrece garantías de parlamentar en Estación Jaramillo si la columna depone las armas.',
         choices: [
           {
-            id: 'liberar_presos',
-            label: 'Abrir las celdas y liberar a los presos',
+            id: 'dispersar_jovenes',
+            label: 'Dispersar a los peones jóvenes por la estepa',
             summary:
-              'Descorres los pasadores del pabellón anexo para que más reclusos solidarios cubran el avance entre la muralla y los acantilados.',
-            consequenceHint:
-              '+3 presos aliados · +1 Vitalidad · Alerta y barrido de reflectores más intensos',
+              'Ordenas a los muchachos y carreros sin montura alejarse por los cañadones antes del choque, mientras cubres la retirada hacia Jaramillo.',
+            consequenceHint: '+4 piedras · Estamina plena · -25% alerta en la zona',
           },
           {
-            id: 'sigilo_apolinario',
-            label: 'Mantener el plan silencioso con Apolinario',
+            id: 'columna_unida',
+            label: 'Mantener la columna unida rumbo al andén',
             summary:
-              'Evitas el ruido de las rejas para no despertar a las torres de guardia y reservas munición para el cruce del Beagle.',
-            consequenceHint:
-              '+3 piedras y estamina plena · Disipa alertas y mantiene el ritmo normal de reflectores',
+              'Reagrupas a los carreros veteranos bajo una sola voz para exigir garantías colectivas al bajar a parlamentar frente a Jaramillo.',
+            consequenceHint: '+2 aliados en el cañadón · +1 Vitalidad · Patrullas en alerta',
           },
         ],
       },
@@ -741,215 +755,557 @@ export const ACTS: Record<ActId, ActDefinition> = {
 
   4: {
     id: 4,
-    roman: 'Acto extra',
-    title: 'Campaña por la liberación',
-    subtitle: 'Frente solidario por el indulto (1920–1930)',
-    dateLabel: '1920 – 1930',
-    locationLabel: 'Boedo · Av. de Mayo · Plaza de Mayo',
-    backdropUrl: '/src/assets/images/title_buenos_aires_1909_1795110416428.jpg',
-    playerVariant: 'militante',
-    ammoVariant: 'flyer',
-    isExtraAct: true,
+    roman: 'Acto IV',
+    title: 'Estancia La Anita: El cerco en el sur',
+    subtitle: 'Semanas antes de Tehuelches · Lago Argentino',
+    dateLabel: '7–10 de diciembre de 1921',
+    locationLabel: 'Estancia La Anita · Lago Argentino',
+    backdropUrl: '/src/assets/images/act4_la_anita_cordillera_1797015435377.jpg',
+    playerVariant: 'simon',
     historicalBrief:
-      'Recapturado Simón Radowitzky en 1918, una militante obrera recorre los barrios y locales políticos para articular una campaña amplia por su libertad entre anarquistas, socialistas y comunistas frente al acoso de la Liga Patriótica.',
+      'A comienzos de diciembre de 1921, semanas antes de que cayera la columna de Facón Grande en el norte, el 10° de Caballería cercó a Antonio Soto y a cientos de peones en Estancia La Anita, junto al Lago Argentino. Mientras la columna del sur debate en asamblea su próximo paso, llega un bando militar pidiendo la rendición bajo promesa oficial de respetar la vida y otorgar garantías.',
     objectiveSummary:
-      'Distrae patrullas con volantes (Q), esquiva (C) o empuja (F), reúne las 3 adhesiones (FORA, Casa del Pueblo y Partido Comunista) y súmalas al mitin en Plaza de Mayo.',
+      'Participa de la asamblea en Estancia La Anita, revisa la proclama oficial y abre paso ante el cerco.',
     palette: {
-      skyTop: '#151218',
-      skyBottom: '#2d201c',
-      ground: '#1a1514',
-      platform: '#322723',
-      platformTrim: '#8a6246',
+      skyTop: '#1c2430',
+      skyBottom: '#6d6963',
+      ground: '#29231d',
+      platform: '#4a3a2d',
+      platformTrim: '#8b7760',
       accent: '#c82828',
       lampGlow: '#e8a848',
     },
-    worldWidth: 5140,
-    spawn: { x: 100, y: 540 },
+    worldWidth: 14100,
+    spawn: { x: 100, y: 538 },
     openingDialogue: [
       {
-        speaker: 'salvadora',
-        name: 'Salvadora Medina Onrubia',
-        role: 'Comité Pro-Presos Sociales · Imprenta de Boedo',
-        text: 'Compañera, la fuga del Beagle cayó en Chile y volvieron a sepultar a Simón en Ushuaia. Las brigadas de la Liga Patriótica vigilan la salida con la policía.',
+        speaker: 'compa',
+        name: 'Peón de La Anita',
+        role: 'Estancia La Anita · 7 de diciembre de 1921',
+        text: '¡Soto, el 10° de Caballería cerró los caminos alrededor del Lago Argentino! Dicen que en los galpones colgaron un bando prometiendo garantías y respeto a la vida si entregamos las armas.',
       },
       {
-        speaker: 'militante',
-        name: 'Militante obrera',
-        role: 'Volanteo y agitación · Buenos Aires, década de 1920',
-        text: 'Llevo fajos de volantes para desviar a las patrullas sin caer en choques frontales (Q / clic para arrojar volantes, C para esquive ágil, F para empujar de cerca).',
+        speaker: 'simon',
+        name: 'Antonio Soto',
+        role: 'Sociedad Obrera de Santa Cruz · Días antes de Tehuelches',
+        text: 'Mientras en el norte Facón Grande todavía resiste por la línea férrea, acá quieren encerrarnos contra el lago. Muchos dudan en la asamblea, pero no podemos rendirnos sin garantías reales.',
       },
       {
-        speaker: 'salvadora',
-        name: 'Salvadora Medina Onrubia',
-        role: 'Comité Pro-Presos Sociales',
-        text: 'Para arrancar el indulto no alcanzamos solos los anarquistas: junta el pliego de la FORA, pasa por la Casa del Pueblo socialista y suma al joven Partido Comunista antes de llevar las adhesiones al mitin en Plaza de Mayo.',
+        speaker: 'simon',
+        name: 'Antonio Soto',
+        role: 'Galpones de esquila · La Anita',
+        text: 'Leamos esa proclama y hablemos con los compañeros antes de decidir entre todos cómo abrir paso a través del cerco.',
       },
     ],
     closingDialogue: [
       {
-        speaker: 'militante',
-        name: 'Militante obrera',
-        role: 'Mitin en Plaza de Mayo',
-        text: '¡Aquí están las adhesiones de talleres, estudiantes, anarquistas, socialistas y comunistas! Ni la Liga Patriótica ni los garrotes pudieron impedir el acto en Plaza de Mayo.',
+        speaker: 'simon',
+        name: 'Antonio Soto',
+        role: 'Hito Fronterizo · 10 de diciembre de 1921',
+        text: 'Ahí atrás queda Santa Cruz bajo las armas del 10° de Caballería. Ni los bandos de rendición ni la palabra empeñada frenaron los fusilamientos detrás de los galpones.',
       },
       {
-        speaker: 'salvadora',
-        name: 'Salvadora Medina Onrubia',
-        role: '14 de abril de 1930',
-        text: 'La movilización en la calle y la campaña pública vencieron veinte años de encierro austral: hoy se arrancó el indulto. Cuando el pueblo rompe el cerco en unidad solidaria, hasta los muros de Ushuaia ceden.',
+        speaker: 'narrator',
+        name: 'Cordillera de los Andes',
+        role: 'Rumbo al exilio en Chile',
+        text: 'Con el viento andino en contra, Antonio Soto cruzó el hito fronterizo para salvar su vida y denunciar ante los trabajadores de Chile y del mundo la matanza de Estancia La Anita.',
       },
     ],
+    mountedPatrolZones: [
+      { id: 'patrol_cordillera_1', triggerX: 5250, endX: 12150, coatStyle: 'tordillo' },
+    ],
     platforms: [
-      { id: 'g4', x: 0, y: 600, w: 5140, h: 140, kind: 'ground' },
+      { id: 'g4', x: 0, y: 600, w: 14100, h: 140, kind: 'ground' },
 
-      // Escena 1: Imprenta Clandestina · Boedo
-      { id: 'b4_1', x: 280, y: 525, w: 120, h: 75, kind: 'barricade', propStyle: 'kiosk', grabbable: true, oneWay: true },
-      { id: 'r4_1', x: 470, y: 445, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_2', x: 770, y: 375, w: 240, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'b4_2', x: 1105, y: 505, w: 125, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_3', x: 1235, y: 410, w: 185, h: 22, kind: 'roof', grabbable: true, oneWay: true },
+      // Zona 1: Estancia La Anita · Galpones de Esquila (0 – 2300)
+      { id: 'b4_f1', x: 290, y: 540, w: 120, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
+      { id: 's4_1', x: 470, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b4_c1', x: 920, y: 540, w: 115, h: 60, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 's4_2', x: 1320, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b4_f2', x: 1750, y: 540, w: 120, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
 
-      // Escena 2: Av. de Mayo y Locales Obreros
-      { id: 'b4_3', x: 1760, y: 520, w: 130, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_4', x: 1940, y: 435, w: 240, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_5', x: 2250, y: 365, w: 220, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'b4_4', x: 2630, y: 510, w: 140, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_6', x: 2820, y: 425, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_7', x: 3115, y: 345, w: 180, h: 22, kind: 'roof', grabbable: true, oneWay: true },
+      // Zona 2: Cerco del 10° y Corrales Exteriores (2300 – 4400)
+      { id: 'b4_cart1', x: 2560, y: 532, w: 124, h: 68, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 'b4_crates2', x: 3340, y: 544, w: 96, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 'b4_bales3', x: 3860, y: 540, w: 120, h: 60, kind: 'barricade', propStyle: 'wool_bales', grabbable: true },
 
-      // Escena 3: Recovas hacia Plaza de Mayo
-      { id: 'b4_5', x: 3480, y: 515, w: 120, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_8', x: 3590, y: 430, w: 190, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_9', x: 3625, y: 345, w: 210, h: 22, kind: 'roof', grabbable: true, oneWay: true },
-      { id: 'r4_10', x: 4060, y: 515, w: 140, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_11', x: 4250, y: 435, w: 230, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
-      { id: 'r4_12', x: 4530, y: 515, w: 140, h: 22, kind: 'balcony', grabbable: true, oneWay: true },
+      // Zona 3: Precordillera abierta a caballo con vados de deshielo (4400 – 12200)
+      { id: 'tr4_1', x: 4950, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'tr4_2', x: 7620, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+      { id: 'tr4_3', x: 10380, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
+
+      // Zona 4: Retén fronterizo de campaña y Hito (12250 – 14100)
+      { id: 'b4_crates3', x: 12865, y: 544, w: 96, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
     ],
     shadows: [
-      { id: 'sh4_1', x: 200, y: 495, w: 90, h: 105, label: 'Zaguán', coverKind: 'shadow' },
-      { id: 'sh4_2', x: 675, y: 495, w: 95, h: 105, label: 'Kiosco', coverKind: 'kiosk' },
-      { id: 'sh4_3', x: 1650, y: 495, w: 95, h: 105, label: 'Portón', coverKind: 'shadow' },
-      { id: 'sh4_4', x: 2495, y: 495, w: 95, h: 105, label: 'Recova', coverKind: 'column' },
-      { id: 'sh4_5', x: 3500, y: 495, w: 95, h: 105, label: 'Recova', coverKind: 'column' },
-      { id: 'sh4_6', x: 4185, y: 495, w: 95, h: 105, label: 'Kiosco', coverKind: 'kiosk' },
+      // Zona 1
+      { id: 'sh4_1', x: 495, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
+      { id: 'sh4_2', x: 1090, y: 518, w: 106, h: 82, label: 'Fardos de lana', coverKind: 'wool_bales' },
+      { id: 'sh4_3', x: 1345, y: 504, w: 94, h: 96, label: 'Bajo el galpón', coverKind: 'shadow' },
+      { id: 'sh4_4', x: 1960, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+
+      // Zona 2
+      { id: 'sh4_5', x: 2380, y: 518, w: 104, h: 82, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh4_6', x: 2850, y: 514, w: 118, h: 86, label: 'Rocas del cañadón', coverKind: 'canadon_rock' },
+      { id: 'sh4_7', x: 3490, y: 515, w: 118, h: 85, label: 'Carro volcado', coverKind: 'overturned_cart' },
+      { id: 'sh4_8', x: 4060, y: 514, w: 118, h: 86, label: 'Rocas del corral', coverKind: 'canadon_rock' },
+
+      // Zona 3 y Zona 4 (coberturas naturales de estepa y rocas del retén)
+      { id: 'sh4_9', x: 4680, y: 514, w: 118, h: 86, label: 'Rocas andinas', coverKind: 'canadon_rock' },
+      { id: 'sh4_10', x: 8260, y: 514, w: 118, h: 86, label: 'Rocas andinas', coverKind: 'canadon_rock' },
+      { id: 'sh4_11', x: 10860, y: 526, w: 102, h: 74, label: 'Coirones', coverKind: 'coiron' },
+      { id: 'sh4_12', x: 12690, y: 514, w: 118, h: 86, label: 'Rocas del retén', coverKind: 'canadon_rock' },
+      { id: 'sh4_13', x: 13190, y: 514, w: 118, h: 86, label: 'Rocas del retén', coverKind: 'canadon_rock' },
     ],
     guards: [
-      // Escena 1: Liga Patriótica y policía frente a la imprenta de Boedo
-      { id: 'l4_1', x: 560, y: 600, minX: 400, maxX: 730, speed: 92, visionRange: 190, dir: -1, kind: 'liga', hp: 2 },
-      { id: 'p4_1', x: 890, y: 600, minX: 750, maxX: 1010, speed: 84, visionRange: 185, dir: -1, kind: 'police', hp: 2 },
-      { id: 'l4_2', x: 1290, y: 600, minX: 1120, maxX: 1450, speed: 96, visionRange: 200, dir: -1, kind: 'liga', hp: 2 },
+      // Zona 1: Avanzadilla frente al casco
+      { id: 's4_1', x: 1640, y: 600, minX: 1520, maxX: 1730, speed: 78, visionRange: 175, dir: -1, kind: 'soldier', hp: 2 },
 
-      // Escena 2: Brigadas de la Liga rondando los locales socialista y comunista
-      { id: 'l4_3', x: 1860, y: 600, minX: 1710, maxX: 2010, speed: 94, visionRange: 195, dir: 1, kind: 'liga', hp: 2 },
-      { id: 'p4_2', x: 2320, y: 600, minX: 2140, maxX: 2540, speed: 90, visionRange: 205, dir: -1, kind: 'police', hp: 3 },
-      { id: 'l4_4', x: 2820, y: 600, minX: 2630, maxX: 3000, speed: 98, visionRange: 205, dir: -1, kind: 'liga', hp: 2 },
-      { id: 'p4_3', x: 2940, y: 425, minX: 2840, maxX: 3030, speed: 78, visionRange: 170, dir: -1, kind: 'police', hp: 2 },
+      // Zona 2: Patrullas del 10° de Caballería en los corrales exteriores
+      { id: 's4_2', x: 2740, y: 600, minX: 2580, maxX: 2980, speed: 86, visionRange: 210, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
+      { id: 's4_3', x: 3280, y: 600, minX: 3060, maxX: 3460, speed: 88, visionRange: 215, dir: -1, kind: 'soldier', hp: 3, hasShield: true },
+      { id: 's4_4', x: 3920, y: 600, minX: 3740, maxX: 4140, speed: 92, visionRange: 220, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
 
-      // Escena 3: Cerco combinado antes de Plaza de Mayo
-      { id: 'l4_5', x: 3780, y: 600, minX: 3580, maxX: 4040, speed: 100, visionRange: 210, dir: -1, kind: 'liga', hp: 3, isShooter: true },
-      { id: 'p4_4', x: 4240, y: 600, minX: 4030, maxX: 4480, speed: 94, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
-      { id: 'l4_6', x: 4600, y: 600, minX: 4400, maxX: 4700, speed: 102, visionRange: 215, dir: -1, kind: 'liga', hp: 2 },
+      // Zona 4: Retén fronterizo del 10° de Caballería custodiando la barrera alta
+      { id: 's4_5', x: 12950, y: 600, minX: 12810, maxX: 13150, speed: 82, visionRange: 215, dir: -1, kind: 'soldier', hp: 3, hasShield: true },
+      { id: 's4_6', x: 13260, y: 600, minX: 13150, maxX: 13365, speed: 86, visionRange: 225, dir: -1, kind: 'soldier', hp: 3, isShooter: true },
     ],
-    allies: [],
+    hazards: [
+      { id: 'haz4_1', x: 5600, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón rocoso' },
+      { id: 'haz4_vado1', x: 6140, y: 590, w: 800, h: 10, kind: 'meltwater_ford', label: 'Vado pedregoso' },
+      { id: 'haz4_2', x: 7160, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado fronterizo' },
+      { id: 'haz4_3', x: 8880, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón de piedra' },
+      { id: 'haz4_vado2', x: 9240, y: 590, w: 860, h: 10, kind: 'meltwater_ford', label: 'Vado de deshielo' },
+      { id: 'haz4_4', x: 11080, y: 574, w: 78, h: 26, kind: 'barbed_wire', label: 'Alambrado fronterizo' },
+      { id: 'haz4_5', x: 11640, y: 586, w: 86, h: 14, kind: 'dry_gully', label: 'Zanjón rocoso' },
+    ],
+    allies: [
+      { id: 'w4_1', x: 215, y: 600, minX: 125, maxX: 265, kind: 'banner', rallied: true, hasFlag: true },
+      { id: 'w4_rez1', x: 2170, y: 600, minX: 2120, maxX: 4180, kind: 'fighter', rallied: false },
+      { id: 'w4_rez2', x: 2225, y: 600, minX: 2140, maxX: 4180, kind: 'fighter', rallied: false },
+    ],
     cavalry: [],
     searchlights: [],
     interactables: [
-      { id: 'sp4_1', x: 320, y: 490, w: 34, h: 35, kind: 'stone_pile', label: 'Recoger fajos de volantes (+4)' },
+      // Zona 1: Asamblea y galpones de La Anita
+      { id: 'br4_1', x: 150, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de la asamblea' },
       {
-        id: 'coal4_fora',
-        x: 985,
-        y: 510,
-        w: 80,
-        h: 90,
-        kind: 'coalition_stop',
-        label: 'Reunir pliegos de la FORA con Salvadora',
+        id: 'hist4_bando',
+        x: 660,
+        y: 518,
+        w: 52,
+        h: 82,
+        kind: 'historic_object',
+        label: 'Leer proclama militar de rendición',
       },
-      { id: 'lev4_1', x: 1315, y: 360, w: 42, h: 50, kind: 'lever', label: 'Abrir paso hacia Av. de Mayo', targetGateId: 'gate4_1' },
+      { id: 'sp4_1', x: 785, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'sp4_2', x: 1245, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med4_1', x: 1430, y: 454, w: 34, h: 30, kind: 'medkit', label: 'Botiquín del galpón (+2 Vitalidad)' },
 
-      { id: 'sp4_2', x: 1805, y: 485, w: 34, h: 35, kind: 'stone_pile', label: 'Recoger fajos de volantes (+4)' },
+      // Zona 2: Testimonio del sobreviviente y fuga desde los corrales
+      { id: 'sp4_3', x: 2748, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
       {
-        id: 'coal4_ps',
-        x: 2015,
-        y: 510,
-        w: 88,
-        h: 90,
-        kind: 'coalition_stop',
-        label: 'Entrar a la Casa del Pueblo (Partido Socialista)',
+        id: 'hist4_sobreviviente',
+        x: 3650,
+        y: 535,
+        w: 56,
+        h: 65,
+        kind: 'historic_object',
+        label: 'Escuchar al peón herido',
       },
-      { id: 'med4_1', x: 2350, y: 335, w: 34, h: 30, kind: 'medkit', label: 'Botiquín solidario (+2 Vitalidad)' },
-      {
-        id: 'coal4_pc',
-        x: 3045,
-        y: 510,
-        w: 88,
-        h: 90,
-        kind: 'coalition_stop',
-        label: 'Sumar adhesión en el local del Partido Comunista (1918)',
-      },
-      { id: 'lev4_2', x: 3195, y: 295, w: 42, h: 50, kind: 'lever', label: 'Abrir recovas hacia Plaza de Mayo', targetGateId: 'gate4_2' },
+      { id: 'med4_2', x: 4140, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín de campaña (+2 Vitalidad)' },
 
-      { id: 'sp4_3', x: 3670, y: 395, w: 34, h: 35, kind: 'stone_pile', label: 'Recoger fajos de volantes (+4)' },
-      { id: 'med4_2', x: 4360, y: 405, w: 34, h: 30, kind: 'medkit', label: 'Botiquín solidario (+2 Vitalidad)' },
-      { id: 'sp4_4', x: 4580, y: 480, w: 34, h: 35, kind: 'stone_pile', label: 'Recoger fajos de volantes (+4)' },
+      // Zona 3: Precordillera y vados de deshielo
+      { id: 'sp4_4', x: 4600, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'tr_water_4_1', x: 5940, y: 560, w: 64, h: 40, kind: 'horse_trough', label: 'Vertiente cordillerana' },
+      { id: 'tr_water_4_2', x: 8140, y: 560, w: 64, h: 40, kind: 'horse_trough', label: 'Arroyo cordillerano' },
+      { id: 'tr_water_4_3', x: 10660, y: 560, w: 64, h: 40, kind: 'horse_trough', label: 'Vertiente del paso' },
+
+      // Zona 4: Retén fronterizo y Hito
+      { id: 'sp4_5', x: 12510, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
+      { id: 'med4_3', x: 12600, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín del paso (+2 Vitalidad)' },
+      { id: 'br4_2', x: 13000, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogata del retén militar' },
       {
-        id: 'exit4_plaza',
-        x: 4845,
-        y: 495,
-        w: 90,
-        h: 105,
+        id: 'lev4_reten',
+        x: 13335,
+        y: 550,
+        w: 42,
+        h: 50,
+        kind: 'lever',
+        label: 'Levantar barrera del retén',
+        targetGateId: 'gate4_reten',
+      },
+      {
+        id: 'exit4_hito',
+        x: 13720,
+        y: 480,
+        w: 110,
+        h: 120,
         kind: 'exit_door',
-        label: 'Sumar pliegos al mitin en Plaza de Mayo',
+        label: 'Cruzar la frontera',
       },
     ],
     gates: [
-      { id: 'gate4_1', x: 1490, y: 140, w: 28, h: 460, open: false },
-      { id: 'gate4_2', x: 3350, y: 140, w: 28, h: 460, open: false },
+      { id: 'gate4_reten', x: 13395, y: 410, w: 28, h: 190, open: false },
     ],
     checkpoints: [
-      { id: 'cp4_1', x: 100, y: 600, sceneName: 'Imprenta Clandestina · Boedo' },
-      { id: 'cp4_2', x: 1580, y: 600, sceneName: 'Av. de Mayo y Locales Obreros' },
-      { id: 'cp4_3', x: 3440, y: 600, sceneName: 'Recovas hacia Plaza de Mayo' },
+      { id: 'cp4_1', x: 100, y: 600, sceneName: 'Estancia La Anita' },
+      { id: 'cp4_2', x: 2320, y: 600, sceneName: 'Corrales Exteriores' },
+      { id: 'cp4_3', x: 4460, y: 600, sceneName: 'Sendero Cordillerano' },
+      { id: 'cp4_4', x: 12300, y: 600, sceneName: 'Retén Fronterizo' },
     ],
     dialogueTriggers: [
       {
-        id: 'dt4_liga',
-        x: 430,
+        id: 'dt4_corrales',
+        x: 2360,
         lines: [
           {
             speaker: 'narrator',
-            name: 'Boedo · Años 1920',
-            role: 'Patrullas de la Liga Patriótica',
-            text: 'Hombres de bombín y brazalete celeste y blanco rondan la imprenta. Arroja volantes con Q sobre el empedrado para desviar su atención sin delatar tu paso.',
+            name: 'Corrales de Estancia La Anita',
+            role: '8 de diciembre de 1921',
+            text: 'Patrullas del 10° de Caballería vigilan el camino frente a los corrales; detrás del alambrado cerrado quedan tierra removida, gorras y pañuelos tirados junto a las zanjas. Escabúllete entre las rocas y coirones.',
+          },
+        ],
+      },
+      {
+        id: 'dt4_hito',
+        x: 12380,
+        lines: [
+          {
+            speaker: 'simon',
+            name: 'Antonio Soto',
+            role: 'Retén Fronterizo',
+            text: 'Quedó atrás la patrulla a caballo, pero ahí adelante montaron un retén de campaña con barrera alta. Habrá que desmontar y abrir paso a pie hasta el Hito.',
           },
         ],
       },
     ],
     dilemmas: [
       {
-        id: 'dil4_imprenta',
-        triggerX: 2560,
-        actLabel: 'Acto Extra · Década de 1920 · Av. de Mayo',
-        title: 'Asalto de la Liga a la imprenta',
+        id: 'dil4_laanita',
+        triggerX: 2095,
+        actLabel: 'Acto IV · 8 de diciembre de 1921 · Estancia La Anita',
+        title: 'La asamblea frente al bando de rendición',
         context:
-          'Llega un enlace avisando que una brigada patronal intenta destrozar la imprenta de Boedo mientras otro piquete patrulla los alrededores del local comunista.',
+          'Al salir de los galpones de la estancia, dos peones rezagados dudan entre confiar en el bando del 10° de Caballería o abrir paso hacia los corrales exteriores antes del amanecer.',
         choices: [
           {
-            id: 'resguardar_listas',
-            label: 'Resguardar las listas de firmas hacia el centro',
+            id: 'convencer_rezagados',
+            label: 'Convencer a los peones rezagados y abrir paso juntos',
             summary:
-              'Aseguras los pliegos con miles de firmas y repartes nuevos fajos de volantes para burlar el cerco policial rumbo al mitin en Plaza de Mayo.',
-            consequenceHint: '+4 volantes · Estamina plena · Brigadas en alerta',
+              'Adviertes a los compañeros frente a ti que la promesa militar es una trampa; ambos se suman a tu avance hacia los corrales, aunque el movimiento despierta mayor alerta en la guardia.',
+            consequenceHint: 'Los 2 peones te acompañan · +1 Vitalidad (y máx. +1) · Mayor alerta en Zona 2',
           },
           {
-            id: 'frenar_brigada',
-            label: 'Organizar piquetes para demorar a la Liga Patriótica',
+            id: 'partir_rapido',
+            label: 'Partir rápido en silencio hacia la montaña',
             summary:
-              'Desvías el hostigamiento en la calle principal y logras aturdir a las patrullas cercanas al local obrero.',
-            consequenceHint: 'Brigadas cercanas aturdidas · Paso ágil · +15% alerta',
+              'Aprovechas la penumbra previa al relevo para cruzar solo en silencio hacia los corrales exteriores; los rezagados se dispersan y las patrullas mantienen menor alerta inicial.',
+            consequenceHint: '+4 piedras · Estamina plena · +10% agilidad · Menor alerta en Zona 2',
           },
         ],
       },
     ],
     pamphlets: getPamphletsForAct(4),
+  },
+
+  5: {
+    id: 5,
+    roman: 'Acto Extra I',
+    title: 'Las mujeres de La Catalana',
+    subtitle: 'Puerto San Julián · La defensa frente al 10° de Caballería',
+    dateLabel: '17 de febrero de 1922',
+    locationLabel: 'Santa Cruz · Puerto San Julián',
+    backdropUrl: '/src/assets/images/act5_san_julian_1922_1797172056897.jpg',
+    playerVariant: 'maud_foster',
+    isExtraAct: true,
+    historicalBrief:
+      'El 17 de febrero de 1922, con los fusilamientos de la estepa todavía recientes, patrullas del 10° de Caballería recorren Puerto San Julián tras la campaña rural. Cuando grupos de soldados de franco intentan forzar la entrada de «La Catalana», Maud Foster, Consuelo García, Ángela Fortunato, Amalia Rodríguez y María Juliache —junto a la regenta Paulina Rovira— cierran filas en el patio y el portón.',
+    objectiveSummary:
+      'Cruza la calle con sigilo hasta La Catalana, reúnete con Paulina Rovira y resiste junto a tus 4 compañeras las tandas del 10° hasta enfrentar a la comisión policial.',
+    palette: {
+      skyTop: '#161c24',
+      skyBottom: '#4e5256',
+      ground: '#26211c',
+      platform: '#3e332a',
+      platformTrim: '#7a6854',
+      accent: '#c82828',
+      lampGlow: '#e8a848',
+    },
+    worldWidth: 3050,
+    spawn: { x: 100, y: 538 },
+    openingDialogue: [
+      {
+        speaker: 'maud',
+        name: 'Maud Foster',
+        role: 'Pupila de «La Catalana» · Puerto San Julián, 17 de febrero de 1922',
+        text: 'Las patrullas del 10° de Caballería andan armadas por el puerto después de la campaña en las estancias. Tengo que cruzar la calle sin llamar la atención y llegar rápido a La Catalana para avisar a Paulina y a las muchachas.',
+      },
+    ],
+    closingDialogue: [
+      {
+        speaker: 'guard',
+        name: 'Comisario de Puerto San Julián',
+        role: 'Comisión policial armada · 17 de febrero de 1922',
+        text: '¡Basta de escándalo en la vía pública! Quedan todas detenidas por desacato y ofensa a las fuerzas nacionales. Pidan disculpas a la tropa si pretenden seguir trabajando en este puerto.',
+      },
+      {
+        speaker: 'maud',
+        name: 'Maud Foster',
+        role: 'En nombre de las cinco mujeres de La Catalana',
+        text: 'Ninguna de nosotras va a pedir perdón ni va a agachar la cabeza ante quienes fusilaron a los peones en la estepa.',
+      },
+      {
+        speaker: 'narrator',
+        name: 'Memoria de Puerto San Julián',
+        role: 'Destierro y dignidad (1922)',
+        text: 'Consuelo García, Ángela Fortunato, Amalia Rodríguez, María Juliache y Maud Foster fueron interrogadas en la comisaría y desterradas del puerto sin retractarse jamás. Años más tarde Maud regresó a San Julián, donde hoy descansa su nombre junto a la dignidad de aquella noche.',
+      },
+    ],
+    platforms: [
+      { id: 'g5', x: 0, y: 600, w: 3050, h: 140, kind: 'ground' },
+
+      // Parte 1: Llegada sigilosa por el puerto hacia La Catalana (0 – 1350)
+      { id: 'b5_1', x: 440, y: 544, w: 118, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 's5_1', x: 855, y: 486, w: 245, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+      { id: 'b5_2', x: 1240, y: 542, w: 108, h: 58, kind: 'barricade', propStyle: 'cart', grabbable: true },
+
+      // Parte 2: Patio delantero de La Catalana y calle derecha de defensa (1365 – 3050)
+      { id: 'b5_3', x: 1945, y: 548, w: 96, h: 52, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 'b5_4', x: 2425, y: 544, w: 112, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true, oneWay: true },
+      { id: 's5_2', x: 2710, y: 486, w: 250, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
+    ],
+    shadows: [
+      { id: 'sh5_1', x: 260, y: 526, w: 96, h: 74, label: 'Coirones del puerto', coverKind: 'coiron' },
+      { id: 'sh5_2', x: 880, y: 504, w: 92, h: 96, label: 'Bajo el alero', coverKind: 'shadow' },
+      { id: 'sh5_3', x: 1675, y: 506, w: 130, h: 94, label: 'Galería de La Catalana', coverKind: 'shadow' },
+      { id: 'sh5_4', x: 2740, y: 504, w: 105, h: 96, label: 'Galpón del puerto', coverKind: 'iron_shed' },
+    ],
+    guards: [
+      // Parte 1: Patrullas armadas del 10° vigilando el puerto (investigan piedras normalmente, NO huyen)
+      { id: 's5_p1_1', x: 700, y: 600, minX: 590, maxX: 830, speed: 68, visionRange: 175, dir: -1, kind: 'soldier', hp: 2, isShooter: true, offDuty: false },
+      { id: 's5_p1_2', x: 1120, y: 600, minX: 1000, maxX: 1215, speed: 70, visionRange: 175, dir: -1, kind: 'soldier', hp: 2, isShooter: true, offDuty: false },
+    ],
+    hazards: [],
+    allies: [
+      { id: 'w5_consuelo', x: 1695, y: 600, minX: 1625, maxX: 2110, kind: 'fighter', rallied: false, displayName: 'Consuelo García' },
+      { id: 'w5_angela', x: 1780, y: 600, minX: 1625, maxX: 2110, kind: 'fighter', rallied: false, displayName: 'Ángela Fortunato' },
+      { id: 'w5_amalia', x: 1865, y: 600, minX: 1625, maxX: 2110, kind: 'fighter', rallied: false, displayName: 'Amalia Rodríguez' },
+      { id: 'w5_maria', x: 1950, y: 600, minX: 1625, maxX: 2110, kind: 'fighter', rallied: false, displayName: 'María Juliache' },
+    ],
+    cavalry: [],
+    searchlights: [],
+    interactables: [
+      { id: 'sp5_1', x: 340, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras de la calle (+3)' },
+      { id: 'med5_1', x: 1455, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Agua y paños del patio (+2 Vitalidad)' },
+      { id: 'sp5_2', x: 1765, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger escobas y objetos del patio (+3)' },
+      { id: 'med5_2', x: 2210, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín del portón (+2 Vitalidad)' },
+      { id: 'sp5_3', x: 2305, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger objetos de la vereda (+3)' },
+      {
+        id: 'exit5_comision',
+        x: 2230,
+        y: 500,
+        w: 132,
+        h: 100,
+        kind: 'exit_door',
+        label: 'Enfrentar a la comisión policial',
+      },
+    ],
+    gates: [],
+    checkpoints: [
+      { id: 'cp5_1', x: 100, y: 600, sceneName: 'Puerto San Julián' },
+      { id: 'cp5_2', x: 1490, y: 600, sceneName: 'Patio de La Catalana' },
+    ],
+    dialogueTriggers: [
+      {
+        id: 'dt5_paulina',
+        x: 1515,
+        lines: [
+          {
+            speaker: 'paulina',
+            name: 'Paulina Rovira',
+            role: 'Regenta de «La Catalana»',
+            text: '¡Llegaste a tiempo, Maud! Suben grupos de soldados de franco desde el puerto con intención de entrar a la fuerza. Consuelo, Ángela, Amalia y María ya están listas en el patio: decidamos cómo frenarlos en el portón.',
+          },
+          {
+            speaker: 'maud',
+            name: 'Maud Foster',
+            role: 'Pupila de «La Catalana»',
+            text: 'No les vamos a abrir la puerta, Paulina. Nos quedamos las cinco juntas defendiendo la entrada de La Catalana.',
+          },
+        ],
+      },
+    ],
+    dilemmas: [
+      {
+        id: 'dil5_lacatalana',
+        triggerX: 99999,
+        actLabel: 'Acto Extra I · 17 de febrero de 1922 · La Catalana',
+        title: 'Defensa del portón de La Catalana',
+        context:
+          'Paulina, Consuelo, Ángela, Amalia, María y Maud ya cerraron filas en el patio mientras los primeros soldados de franco del 10° avanzan por la vereda hacia el portón.',
+        choices: [
+          {
+            id: 'trabar_puertas',
+            label: 'Trabar el portón y resistir desde el patio',
+            summary:
+              'Cruzan mesas y tablones en el umbral del portón: los soldados deberán forzar primero la tranca mientras los desgastas con objetos (Q) desde atrás y rematas con la escoba (F) si ceden las maderas.',
+            consequenceHint: 'Barricada con resistencia en el portón · +3 objetos del patio · +1 Vitalidad',
+          },
+          {
+            id: 'salir_al_frente',
+            label: 'Plantar cara juntas al frente del zaguán',
+            summary:
+              'Sin tranca ni cobertura en la puerta, la presión entra directa sobre las cinco, pero tus compañeras cierran una línea firme en el umbral con mayor daño y empuje de escoba sin ceder terreno.',
+            consequenceHint: 'Sin tranca en el portón · Línea firme con mayor daño y empuje de escoba',
+          },
+        ],
+      },
+    ],
+    pamphlets: getPamphletsForAct(5),
+  },
+
+  6: {
+    id: 6,
+    roman: 'Acto Extra II',
+    title: 'Kurt Wilckens · Calle Fitz Roy',
+    subtitle: 'Buenos Aires · 27 de enero de 1923',
+    dateLabel: '27 de enero de 1923',
+    locationLabel: 'Buenos Aires · Palermo, Calle Fitz Roy 2461',
+    backdropUrl: '/src/assets/images/act6_palermo_1923_1797256399286.jpg',
+    playerVariant: 'kurt_wilckens',
+    isExtraAct: true,
+    historicalBrief:
+      'El 27 de enero de 1923, tras conocerse en Buenos Aires la magnitud de los fusilamientos sin juicio en Santa Cruz, el militante pacifista alemán Kurt Gustav Wilckens aguarda frente al domicilio del teniente coronel Héctor Benigno Varela en Fitz Roy 2461. Sin escoltas ni fuga posible, contiene el gesto hasta que una niña queda a salvo en la vereda, ejecuta la acción y espera sin resistir al agente de la esquina.',
+    objectiveSummary:
+      'Atraviesa las cuadras de Pacífico ocultando el paquete de las paradas policiales, espera en Fitz Roy 2461 a que la niña del barrio quede fuera de peligro y completa la acción ante Varela antes de que llegue el vigilante de la esquina.',
+    palette: {
+      skyTop: '#9a8c76',
+      skyBottom: '#d8c5a0',
+      ground: '#3a322a',
+      platform: '#4e4236',
+      platformTrim: '#8b7965',
+      accent: '#c82828',
+      lampGlow: '#e8b968',
+    },
+    worldWidth: 3400,
+    spawn: { x: 100, y: 538 },
+    openingDialogue: [
+      {
+        speaker: 'wilckens',
+        name: 'Kurt Gustav Wilckens',
+        role: 'Obrero y militante pacifista · Buenos Aires, mañana del 27 de enero de 1923',
+        text: 'Camino temprano por las veredas de Pacífico rumbo a la calle Fitz Roy. Llevo el paquete envuelto bajo el brazo y no pienso involucrar a ningún inocente: cruzaré las paradas policiales sin llamar la atención hasta llegar frente al 2461.',
+      },
+    ],
+    closingDialogue: [
+      {
+        speaker: 'guard',
+        name: 'Agente de parada (Palermo)',
+        role: 'Policía de la Capital · Esquina de Fitz Roy, 27 de enero de 1923',
+        text: '¡Alto ahí, quede quieto con las manos a la vista! No intente escapar... ¿cómo, no va a correr?',
+      },
+      {
+        speaker: 'wilckens',
+        name: 'Kurt Gustav Wilckens',
+        role: 'Frente a Fitz Roy 2461',
+        text: 'No voy a huir ni a resistirme. Esperé a que la niña pasara de largo para que nadie ajeno sufriera daño. Él ordenó fusilar sin juicio a cientos de peones en la Patagonia; yo cumplí con mi conciencia y acepto lo que siga.',
+      },
+      {
+        speaker: 'narrator',
+        name: 'Memoria Obrera · Penitenciaría Nacional (1923)',
+        role: '15 de junio de 1923 · Buenos Aires',
+        text: 'Wilckens fue detenido sin resistencia en la misma vereda de Fitz Roy. Cinco meses después, mientras convalecía en su celda de la Penitenciaría Nacional, fue asesinado a traición por Jorge Ernesto Pérez Millán Temperley, miembro de la Liga Patriótica Argentina, provocando una huelga general de repudio en la ciudad.',
+      },
+    ],
+    platforms: [
+      { id: 'g6', x: 0, y: 600, w: 3400, h: 140, kind: 'ground' },
+
+      // Tramo 1: Cuadras de Pacífico hacia Fitz Roy (0 – 2020) — todo apoyado en la vereda, sin balcones flotantes
+      { id: 'b6_1', x: 380, y: 544, w: 105, h: 56, kind: 'barricade', propStyle: 'cart', grabbable: true },
+      { id: 'b6_2', x: 760, y: 536, w: 112, h: 64, kind: 'barricade', propStyle: 'kiosk', grabbable: true, oneWay: true },
+      { id: 'b6_crates', x: 1070, y: 544, w: 104, h: 56, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
+      { id: 'b6_3', x: 1480, y: 544, w: 108, h: 56, kind: 'barricade', propStyle: 'cobble_barricade', grabbable: true },
+
+      // Tramo 2: Entrada de la cuadra de Fitz Roy 2461 (carro de reparto apoyado en la calle)
+      { id: 'b6_4', x: 2255, y: 548, w: 138, h: 52, kind: 'barricade', propStyle: 'cart', grabbable: true, oneWay: true },
+    ],
+    shadows: [
+      { id: 'sh6_1', x: 245, y: 486, w: 96, h: 114, label: 'Zaguán de Pacífico', coverKind: 'zaguan_pillar' },
+      { id: 'sh6_2', x: 768, y: 504, w: 96, h: 96, label: 'Quiosco de diarios', coverKind: 'kiosk' },
+      { id: 'sh6_3', x: 1295, y: 455, w: 108, h: 145, label: 'Tipa de Palermo', coverKind: 'palermo_tree' },
+      { id: 'sh6_4', x: 1775, y: 486, w: 110, h: 114, label: 'Pilares del portón', coverKind: 'zaguan_pillar' },
+    ],
+    guards: [
+      { id: 'g6_1', x: 640, y: 600, minX: 515, maxX: 740, speed: 62, visionRange: 175, dir: -1, kind: 'police', hp: 2 },
+      { id: 'g6_2', x: 1170, y: 600, minX: 980, maxX: 1275, speed: 66, visionRange: 180, dir: -1, kind: 'police', hp: 2 },
+      { id: 'g6_3', x: 1675, y: 600, minX: 1595, maxX: 1765, speed: 64, visionRange: 180, dir: -1, kind: 'police', hp: 2 },
+      // Vigilante de parada en la esquina derecha de Fitz Roy (acude corriendo tras la detonación)
+      { id: 'g6_corner', x: 3260, y: 600, minX: 3180, maxX: 3340, speed: 56, visionRange: 150, dir: -1, kind: 'police', hp: 3 },
+    ],
+    hazards: [],
+    allies: [],
+    cavalry: [],
+    searchlights: [],
+    interactables: [
+      { id: 'sp6_1', x: 295, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras de la calle (+3)' },
+      { id: 'sp6_2', x: 1410, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger adoquines sueltos (+3)' },
+      { id: 'med6_1', x: 1880, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Pañuelo y agua de la fuente (+2 Vitalidad)' },
+      {
+        id: 'act6_fitzroy_target',
+        x: 2565,
+        y: 500,
+        w: 480,
+        h: 100,
+        kind: 'exit_door',
+        label: 'Lanzar paquete sobre Varela (E / Q)',
+      },
+    ],
+    gates: [],
+    checkpoints: [
+      { id: 'cp6_1', x: 100, y: 600, sceneName: 'Calles de Pacífico' },
+      { id: 'cp6_2', x: 2040, y: 600, sceneName: 'Cuadra de Fitz Roy 2461' },
+    ],
+    dialogueTriggers: [
+      {
+        id: 'dt6_fitzroy',
+        x: 2140,
+        lines: [
+          {
+            speaker: 'wilckens',
+            name: 'Kurt Gustav Wilckens',
+            role: 'Frente a Fitz Roy 2461 · Palermo',
+            text: 'Ahí está la casa número 2461. Varela sale solo a la vereda y empieza a caminar rumbo a Santa Fe. Pero una niña del barrio cruza por delante: mediré el momento exacto antes de que alcance la esquina para lanzar sin herir a nadie.',
+          },
+        ],
+      },
+    ],
+    dilemmas: [
+      {
+        id: 'dil6_conciencia',
+        triggerX: 1980,
+        actLabel: 'Acto Extra II · 27 de enero de 1923 · Calle Fitz Roy',
+        title: 'La conciencia antes de Fitz Roy 2461',
+        context:
+          'A pocos metros de la cuadra de Fitz Roy, el peso del paquete recuerda el principio pacifista que siempre defendiste. En instantes habrá que cuidar ante todo a quien pase por la vereda.',
+        choices: [
+          {
+            id: 'serenidad_civil',
+            label: 'Priorizar la calma y resguardar a los vecinos',
+            summary:
+              'Aseguras el paso sereno y te concentras en medir cada segundo frente a la verja para que ningún transeúnte corra peligro; tras el estallido tendrás mayor entereza antes de que llegue el vigilante.',
+            consequenceHint: '+1 Vitalidad (y máx. +1) · Estamina plena · +1,2s extra antes de la detención',
+          },
+          {
+            id: 'avance_decidido',
+            label: 'Avanzar decidido aceptando el desenlace',
+            summary:
+              'Aceleras el paso hacia el 2461 asumiendo desde el primer instante las consecuencias físicas y policiales de la acción sobre tu propio cuerpo.',
+            consequenceHint: '+3 piedras · +10% agilidad · Estamina plena · Mayor tensión inicial',
+          },
+        ],
+      },
+    ],
+    pamphlets: getPamphletsForAct(6),
   },
 };

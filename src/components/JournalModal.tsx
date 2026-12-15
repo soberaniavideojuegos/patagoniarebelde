@@ -13,7 +13,7 @@ interface JournalModalProps {
 
 type ArchiveFilter = 'all' | ActId | 'epilogue';
 
-const EPILOGUE_ITEM_ID = 'epilogue_1918_1956';
+const EPILOGUE_ITEM_ID = 'epilogue_1921_1923';
 
 export function JournalModal({
   currentActId,
@@ -93,10 +93,10 @@ export function JournalModal({
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#e09f3e]">
               <BookOpen className="w-3.5 h-3.5 shrink-0" />
-              <span>Archivo Histórico · Crónica Obrera (1896–1956)</span>
+              <span>Archivo Histórico · Crónica de Santa Cruz (1920–1923)</span>
             </div>
             <h2 className="font-display text-xl sm:text-2xl [@media(max-height:500px)]:text-lg font-bold text-[#f3ece2] mt-0.5">
-              Panfletos, Crónicas y Epílogo de la Campaña
+              Panfletos, Crónicas y Epílogo Austral
             </h2>
           </div>
 
@@ -120,11 +120,13 @@ export function JournalModal({
           {(
             [
               { id: 'all', label: 'Todos' },
-              { id: 1, label: 'Acto I · Semana Roja' },
-              { id: 2, label: 'Acto II · Callao y Quintana' },
-              { id: 3, label: 'Acto III · Ushuaia' },
-              { id: 4, label: 'Acto Extra · 1920–1930' },
-              { id: 'epilogue', label: 'Epílogo (1918–1956)' },
+              { id: 1, label: 'Acto I · Río Gallegos' },
+              { id: 2, label: 'Acto II · Estepa Austral' },
+              { id: 3, label: 'Acto III · Tehuelches y Jaramillo' },
+              { id: 4, label: 'Acto IV · Estancia La Anita' },
+              { id: 5, label: 'Acto Extra I · San Julián' },
+              { id: 6, label: 'Acto Extra II · Fitz Roy' },
+              { id: 'epilogue', label: 'Epílogo (1921–1923)' },
             ] as const
           ).map((tab) => {
             const count =
@@ -183,7 +185,7 @@ export function JournalModal({
                     <span className={unlocked ? 'text-[#e09f3e] font-semibold' : 'text-[#8c7e70]'}>
                       {unlocked
                         ? p.publication.split(' · ')[0]
-                        : `${p.isInteractiveClipping ? 'Documento sin leer' : 'Archivo sellado'} · ${p.actId === 4 ? 'Acto extra' : `Acto ${p.actId === 1 ? 'I' : p.actId === 2 ? 'II' : 'III'}`}`}
+                        : `${p.isInteractiveClipping ? 'Documento sin leer' : 'Archivo sellado'} · ${p.actId === 5 ? 'Acto Extra I' : p.actId === 6 ? 'Acto Extra II' : `Acto ${p.actId === 1 ? 'I' : p.actId === 2 ? 'II' : p.actId === 3 ? 'III' : 'IV'}`}`}
                     </span>
                     {unlocked ? (
                       <Newspaper className="w-3.5 h-3.5 text-[#e09f3e] shrink-0" />
@@ -223,7 +225,7 @@ export function JournalModal({
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
                   <span className={epilogueUnlocked ? 'text-[#e09f3e] font-semibold' : 'text-[#8c7e70]'}>
-                    {epilogueUnlocked ? 'Epílogo · Canal Beagle' : 'Epílogo sellado · Acto III'}
+                    {epilogueUnlocked ? 'Epílogo · Santa Cruz' : 'Epílogo sellado · Acto IV'}
                   </span>
                   {epilogueUnlocked ? (
                     <ScrollText className="w-3.5 h-3.5 text-[#e09f3e] shrink-0" />
@@ -236,10 +238,10 @@ export function JournalModal({
                     epilogueUnlocked ? 'text-[#f3ece2]' : 'text-[#9b8d7e]'
                   }`}
                 >
-                  {epilogueUnlocked ? HISTORICAL_EPILOGUE.title : 'Epílogo histórico (1918–1956)'}
+                  {epilogueUnlocked ? HISTORICAL_EPILOGUE.title : 'Epílogo histórico (1921–1923)'}
                 </div>
                 <div className="text-[11px] text-[#9b8d7e] mt-1">
-                  {epilogueUnlocked ? 'Noviembre de 1918 – 1956' : 'Completa el Acto III para desbloquear'}
+                  {epilogueUnlocked ? 'Diciembre de 1921 – 1923' : 'Completa el Acto IV para desbloquear'}
                 </div>
               </button>
             )}
@@ -261,7 +263,7 @@ export function JournalModal({
                   </p>
                   <div className="bg-[#10161e] border border-[#e09f3e]/25 rounded-md p-4 space-y-3 text-sm text-[#cdd9e6] leading-relaxed">
                     <div className="font-display text-base font-bold text-[#e09f3e]">
-                      Lo que ocurrió después (1918–1956)
+                      Crónica posterior (1921–1923)
                     </div>
                     {HISTORICAL_EPILOGUE.sections.map((sec) => (
                       <p key={sec.period}>
@@ -280,7 +282,7 @@ export function JournalModal({
                     Epílogo histórico sellado
                   </h3>
                   <p className="text-sm text-[#bfb2a1] max-w-md leading-relaxed">
-                    Completa la evasión del Penal de Ushuaia en el Acto III para incorporar aquí el epílogo histórico completo de Simón Radowitzky (1918–1956).
+                    Completa el Acto IV en Estancia La Anita para desbloquear la crónica histórica de 1921–1923.
                   </p>
                 </div>
               )
@@ -288,9 +290,11 @@ export function JournalModal({
               <article className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#e09f3e] font-semibold">
                   <span>
-                    {selectedPamphlet.actId === 4
-                      ? 'Acto Extra'
-                      : `Acto ${selectedPamphlet.actId === 1 ? 'I' : selectedPamphlet.actId === 2 ? 'II' : 'III'}`}
+                    {selectedPamphlet.actId === 5
+                      ? 'Acto Extra I'
+                      : selectedPamphlet.actId === 6
+                        ? 'Acto Extra II'
+                        : `Acto ${selectedPamphlet.actId === 1 ? 'I' : selectedPamphlet.actId === 2 ? 'II' : selectedPamphlet.actId === 3 ? 'III' : 'IV'}`}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{selectedPamphlet.publication}</span>

@@ -11,17 +11,23 @@ function CharacterPortrait({ speaker }: { speaker: SpeakerId }) {
   const bg =
     speaker === 'simon'
       ? '#261815'
-      : speaker === 'militante' || speaker === 'salvadora'
+      : speaker === 'militante' || speaker === 'salvadora' || speaker === 'maud'
         ? '#29171e'
-        : speaker === 'apolinario'
-          ? '#17222d'
-          : speaker === 'socialista'
-            ? '#261d19'
-            : speaker === 'comunista'
-              ? '#291515'
-              : speaker === 'compa'
-                ? '#231e19'
-                : '#1c1917';
+        : speaker === 'paulina'
+          ? '#241b17'
+          : speaker === 'apolinario'
+            ? '#17222d'
+            : speaker === 'socialista'
+              ? '#261d19'
+              : speaker === 'comunista'
+                ? '#291515'
+                : speaker === 'compa'
+                  ? '#231e19'
+                  : speaker === 'facon'
+                    ? '#261b14'
+                    : speaker === 'wilckens'
+                      ? '#1f1d1a'
+                      : '#1c1917';
 
   return (
     <svg
@@ -47,27 +53,68 @@ function CharacterPortrait({ speaker }: { speaker: SpeakerId }) {
           {/* Shoulders & Coat */}
           <path
             d="M12,80 L18,56 L62,56 L68,80 Z"
-            fill={speaker === 'militante' ? '#422327' : speaker === 'salvadora' ? '#3d2028' : '#171514'}
+            fill={
+              speaker === 'militante' || speaker === 'maud'
+                ? '#422327'
+                : speaker === 'salvadora' || speaker === 'paulina'
+                  ? '#3d2028'
+                  : speaker === 'facon'
+                    ? '#2b2018'
+                    : speaker === 'wilckens'
+                      ? '#3b352e'
+                      : '#171514'
+            }
           />
-          {/* Red neckerchief for libertarian & communist militants */}
+          {/* Red neckerchief / shawl for libertarian & communist militants, Facón Grande, and Maud Foster */}
           {(speaker === 'simon' ||
             speaker === 'compa' ||
             speaker === 'militante' ||
             speaker === 'salvadora' ||
-            speaker === 'comunista') && (
-            <path d="M30,54 L50,54 L42,66 L36,66 Z" fill="#c82828" />
+            speaker === 'comunista' ||
+            speaker === 'facon' ||
+            speaker === 'maud') && (
+            <path
+              d="M30,54 L50,54 L42,66 L36,66 Z"
+              fill={speaker === 'facon' ? '#a62622' : '#c82828'}
+            />
+          )}
+          {speaker === 'paulina' && (
+            <path d="M29,54 L51,54 L40,65 Z" fill="#8f5d38" />
           )}
           {/* Head */}
           <circle cx="40" cy="36" r="14" fill="#e5ccb0" />
           {/* Eyes */}
           <circle cx="35" cy="35" r="1.6" fill="#1b1715" />
           <circle cx="45" cy="35" r="1.6" fill="#1b1715" />
-          {/* Mustache for Apolinario / socialist delegate */}
-          {(speaker === 'apolinario' || speaker === 'socialista') && (
-            <path d="M34,42 Q40,39 46,42" stroke="#2d241e" strokeWidth="2.5" fill="none" />
+          {/* Mustache for Apolinario / socialist delegate / Facón Grande */}
+          {(speaker === 'apolinario' || speaker === 'socialista' || speaker === 'facon') && (
+            <path
+              d={speaker === 'facon' ? 'M32,42 Q40,38 48,42' : 'M34,42 Q40,39 46,42'}
+              stroke="#241b15"
+              strokeWidth={speaker === 'facon' ? 3.1 : 2.5}
+              fill="none"
+            />
           )}
-          {/* Period cap / cloche hat / hair */}
-          {speaker === 'simon' || speaker === 'comunista' ? (
+          {/* Period cap / cloche hat / chambergo / bun hair */}
+          {speaker === 'maud' || speaker === 'paulina' ? (
+            <g>
+              <circle
+                cx="26"
+                cy="33"
+                r="6.2"
+                fill={speaker === 'paulina' ? '#4f443d' : '#241b16'}
+              />
+              <path
+                d="M25,32 Q40,17 55,32 Q46,24 25,32 Z"
+                fill={speaker === 'paulina' ? '#5e524a' : '#2b201a'}
+              />
+            </g>
+          ) : speaker === 'facon' ? (
+            <g>
+              <path d="M23,29 Q40,14 57,29 Z" fill="#19130f" />
+              <ellipse cx="40" cy="29.5" rx="23" ry="3.2" fill="#120d0a" />
+            </g>
+          ) : speaker === 'simon' || speaker === 'comunista' ? (
             <g>
               <path d="M24,30 Q40,16 56,30 L58,33 L24,33 Z" fill="#191614" />
               <rect x="38" y="30" width="22" height="3" fill="#12100e" />
@@ -84,6 +131,13 @@ function CharacterPortrait({ speaker }: { speaker: SpeakerId }) {
             </g>
           ) : speaker === 'apolinario' ? (
             <path d="M25,29 Q40,18 55,29 L53,34 L27,34 Z" fill="#2c3a4a" />
+          ) : speaker === 'wilckens' ? (
+            <g>
+              {/* Fair/blond hair tufts peeking beneath modest dark cloth cap */}
+              <path d="M25,31 Q29,26 35,30 L45,30 Q51,26 55,31 L54,34 L26,34 Z" fill="#c9ae7a" />
+              <path d="M24,29 Q40,16 56,29 L57,31.5 L24,31.5 Z" fill="#2b2622" />
+              <rect x="37" y="29" width="21" height="2.6" fill="#1e1a17" />
+            </g>
           ) : (
             <path d="M24,31 Q40,17 56,31 Z" fill="#2e2620" />
           )}

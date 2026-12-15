@@ -56,7 +56,9 @@ function loadCompletedActs(): ActId[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      return parsed.filter((n): n is ActId => n === 1 || n === 2 || n === 3 || n === 4);
+      return parsed.filter(
+        (n): n is ActId => n === 1 || n === 2 || n === 3 || n === 4 || n === 5 || n === 6
+      );
     }
   } catch {
     // Ignore storage errors
@@ -106,6 +108,14 @@ function loadUnlockedPamphlets(): string[] {
   return [];
 }
 
+function getActMusicMood(actId: ActId): 'ACT_1' | 'ACT_2' | 'ACT_3' | 'ACT_4' {
+  return actId === 5
+    ? 'ACT_1'
+    : actId === 6
+      ? 'ACT_2'
+      : (`ACT_${actId}` as 'ACT_1' | 'ACT_2' | 'ACT_3' | 'ACT_4');
+}
+
 function makeInitialHud(
   actId: ActId,
   difficultyId: DifficultyId,
@@ -146,7 +156,11 @@ function makeInitialHud(
     pamphletsTotalInAct: act.pamphlets.length,
     ammoKind: act.ammoVariant ?? 'stone',
     coalitionCount: 0,
-    coalitionTotal: actId === 4 ? 3 : 0,
+    coalitionTotal: 0,
+    bullets: 0,
+    maxBullets: 0,
+    act3MgCleared: false,
+    act3RetreatSignaled: false,
   };
 }
 
@@ -193,7 +207,7 @@ export default function App() {
       ? 'TITLE'
       : screen === 'VICTORY'
         ? 'VICTORY'
-        : (`ACT_${currentActId}` as 'ACT_1' | 'ACT_2' | 'ACT_3' | 'ACT_4');
+        : getActMusicMood(currentActId);
   const desiredMoodRef = useRef(desiredMood);
   desiredMoodRef.current = desiredMood;
 
@@ -318,11 +332,17 @@ export default function App() {
       if (stats.difficulty === 'hard') {
         earnedNow.push('revolucionario');
       }
-      if ([1, 2, 3].every((id) => nextActs.includes(id as ActId))) {
+      if ([1, 2, 3, 4].every((id) => nextActs.includes(id as ActId))) {
         earnedNow.push('tres_actos');
       }
       if (stats.actId === 4) {
-        earnedNow.push('indulto_1930');
+        earnedNow.push('paso_chile');
+      }
+      if (stats.actId === 5) {
+        earnedNow.push('la_catalana');
+      }
+      if (stats.actId === 6) {
+        earnedNow.push('kurt_wilckens');
       }
 
       setUnlockedBadges((prev) => {
@@ -380,13 +400,16 @@ export default function App() {
       const done = completedActsRef.current;
       const unlocked =
         actId === 1 ||
-        (actId === 2 && (done.includes(1) || done.includes(2) || done.includes(3))) ||
-        (actId === 3 && (done.includes(2) || done.includes(3))) ||
+        actId === 5 ||
+        actId === 6 ||
+        (actId === 2 &&
+          (done.includes(1) || done.includes(2) || done.includes(3) || done.includes(4))) ||
+        (actId === 3 && (done.includes(2) || done.includes(3) || done.includes(4))) ||
         (actId === 4 && (done.includes(3) || done.includes(4)));
       if (!unlocked) return;
 
       chiptune.unlock();
-      chiptune.startMusic(`ACT_${actId}` as 'ACT_1' | 'ACT_2' | 'ACT_3' | 'ACT_4');
+      chiptune.startMusic(getActMusicMood(actId));
       setCurrentActId(actId);
       setNewlyUnlockedBadges([]);
       setJournalOpen(false);
@@ -492,7 +515,7 @@ export default function App() {
 
   const handleBeginIntroAct = useCallback(() => {
     chiptune.unlock();
-    chiptune.startMusic(`ACT_${currentActId}` as 'ACT_1' | 'ACT_2' | 'ACT_3' | 'ACT_4');
+    chiptune.startMusic(getActMusicMood(currentActId));
     engineRef.current?.resetActState(true);
     engineRef.current?.setPaused(true);
     setActiveDialogue(ACTS[currentActId].openingDialogue);
@@ -502,14 +525,9 @@ export default function App() {
 
   const handleFinishDialogue = useCallback(() => {
     if (dialogueMode === 'closing') {
-      if (currentActId === 3) {
-        chiptune.setMood('VICTORY');
-        chiptune.playSfx('victory');
-        setScreen('VICTORY');
-      } else {
-        setScreen('ACT_COMPLETE');
-      }
+      setScreen(currentActId === 4 ? 'VICTORY' : 'ACT_COMPLETE');
     } else {
+      engineRef.current?.onDialogueClosed();
       engineRef.current?.setPaused(false);
       setScreen('PLAYING');
     }
@@ -644,7 +662,7 @@ export default function App() {
   }
 
   if (screen === 'TITLE') {
-    const epilogueUnlocked = completedActs.includes(3);
+    const epilogueUnlocked = completedActs.includes(4);
     const totalArchiveCount = HISTORICAL_PAMPHLETS.length + 1;
     const unlockedArchiveCount = unlockedPamphlets.length + (epilogueUnlocked ? 1 : 0);
     const isDevPreview =
@@ -776,7 +794,7 @@ export default function App() {
         <JournalModal
           currentActId={currentActId}
           unlockedPamphletIds={unlockedPamphlets}
-          epilogueUnlocked={completedActs.includes(3)}
+          epilogueUnlocked={completedActs.includes(4)}
           closeLabel="Volver al menú de pausa"
           onClose={() => setJournalOpen(false)}
         />
@@ -804,6 +822,7 @@ export default function App() {
           dilemmaOutcome={actStats.dilemmaOutcome}
           newlyUnlockedBadges={newlyUnlockedBadges}
           onNextAct={handleNextAct}
+          onReplayAct={handleRestartAct}
           onBackTitle={handleBackToTitle}
         />
       )}
@@ -816,7 +835,6 @@ export default function App() {
           wasDetected={actStats.wasDetected}
           dilemmaOutcome={actStats.dilemmaOutcome}
           newlyUnlockedBadges={newlyUnlockedBadges}
-          onPlayExtraAct={() => handleStartAct(4)}
           onPlayAgain={() => handleStartAct(1)}
           onBackTitle={handleBackToTitle}
         />

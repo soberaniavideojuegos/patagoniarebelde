@@ -112,7 +112,7 @@ export function TitleScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, [archiveOpen, onStartAct]);
 
-  const actList: ActId[] = [1, 2, 3];
+  const actList: ActId[] = [1, 2, 3, 4];
   const difficultyList: DifficultyId[] = ['easy', 'moderate', 'hard'];
   const activeDiff = DIFFICULTY_CONFIGS[difficulty];
 
@@ -208,7 +208,7 @@ export function TitleScreen({
                       letterSpacing="2.4"
                       fontWeight="600"
                     >
-                      CRÓNICA EN TRES ACTOS
+                      CRÓNICA EN CUATRO ACTOS
                     </text>
                   </g>
 
@@ -355,9 +355,13 @@ export function TitleScreen({
                       (id === 2 &&
                         (completedActs.includes(1) ||
                           completedActs.includes(2) ||
-                          completedActs.includes(3))) ||
+                          completedActs.includes(3) ||
+                          completedActs.includes(4))) ||
                       (id === 3 &&
-                        (completedActs.includes(2) || completedActs.includes(3)))
+                        (completedActs.includes(2) ||
+                          completedActs.includes(3) ||
+                          completedActs.includes(4))) ||
+                      (id === 4 && (completedActs.includes(3) || completedActs.includes(4)))
                   );
                   return (
                     <div
@@ -366,7 +370,9 @@ export function TitleScreen({
                           ? 'grid-cols-1 sm:max-w-xs'
                           : visibleActs.length === 2
                             ? 'grid-cols-1 sm:grid-cols-2'
-                            : 'grid-cols-1 sm:grid-cols-3'
+                            : visibleActs.length === 3
+                              ? 'grid-cols-1 sm:grid-cols-3'
+                              : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
                       }`}
                     >
                       {visibleActs.map((id) => {
@@ -378,7 +384,7 @@ export function TitleScreen({
                             key={id}
                             type="button"
                             onClick={() => onStartAct(id)}
-                            title={`${act.roman}: ${act.title}`}
+                            title={`${act.roman}: ${act.title} (${act.dateLabel})`}
                             className="text-left px-3.5 py-2.5 min-h-[44px] rounded-md border transition-colors bg-[#1a1512]/85 hover:bg-[#241d18] border-[#f3ece2]/15 hover:border-[#e09f3e]/60 cursor-pointer"
                           >
                             <div className="flex items-center justify-between text-xs mb-0.5">
@@ -396,38 +402,47 @@ export function TitleScreen({
                     </div>
                   );
                 })()}
+              </div>
 
-                {/* Bonus Chapter revealed only upon finishing Act III */}
-                {(() => {
-                  const extraAct = ACTS[4];
-                  const extraDone = completedActs.includes(4);
-                  const extraUnlocked = completedActs.includes(3) || extraDone;
-                  if (!extraUnlocked) return null;
-                  return (
-                    <div className="mt-3">
+              {/* Extra Acts Section (playable directly, separate from the 4-act main campaign) */}
+              <div className="border-t border-[#f3ece2]/12 pt-3.5 mt-4">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-xs font-semibold text-[#e09f3e]">
+                    Actos Extra
+                  </span>
+                  <span className="text-[11px] text-[#9e9081]">
+                    Episodios autónomos de la memoria obrera
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {([5, 6] as ActId[]).map((id) => {
+                    const act = ACTS[id];
+                    const done = completedActs.includes(id);
+                    const protagonistName = id === 5 ? 'Maud Foster' : 'Kurt Wilckens';
+                    return (
                       <button
+                        key={id}
                         type="button"
-                        onClick={() => onStartAct(4)}
-                        title={`${extraAct.roman}: ${extraAct.title} (${extraAct.dateLabel})`}
-                        className="w-full text-left px-4 py-3 min-h-[48px] rounded-md border transition-colors bg-[#221819]/90 hover:bg-[#2d1e20] border-[#e09f3e]/45 hover:border-[#e09f3e] cursor-pointer"
+                        onClick={() => onStartAct(id)}
+                        title={`${act.roman}: ${act.title} (${act.dateLabel})`}
+                        className="text-left px-3.5 py-2.5 min-h-[44px] rounded-md border transition-colors bg-[#1d1514]/90 hover:bg-[#281b19] border-[#e09f3e]/30 hover:border-[#e09f3e]/75 cursor-pointer"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-[#e09f3e]">{extraAct.roman}</span>
-                            <span className="text-[#9e9081]">·</span>
-                            <span className="font-mono text-[11px] text-[#cbbda9]">{extraAct.dateLabel}</span>
-                          </div>
-                          <span className="font-mono tabular-nums text-[11px] text-[#e09f3e]">
-                            {extraDone ? 'Completado' : 'Disponible'}
+                        <div className="flex items-center justify-between text-xs mb-0.5">
+                          <span className="font-semibold text-[#e09f3e]">{act.roman}</span>
+                          <span className="font-mono tabular-nums text-[11px] text-[#cbbda9]">
+                            {done ? 'Completado' : act.dateLabel.split(' ').pop()}
                           </span>
                         </div>
-                        <div className="text-sm font-semibold text-[#f3ece2]">
-                          {extraAct.title}
+                        <div className="text-sm font-semibold truncate text-[#f3ece2]">
+                          {act.title}
+                        </div>
+                        <div className="text-[11px] text-[#b9ab98] truncate mt-0.5">
+                          {act.locationLabel.split(' · ').pop()} · {protagonistName}
                         </div>
                       </button>
-                    </div>
-                  );
-                })()}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

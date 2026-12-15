@@ -40,7 +40,8 @@ export type SfxType =
   | 'horse_whistle'
   | 'hoof_trot'
   | 'hoof_gallop'
-  | 'horse_shove';
+  | 'horse_shove'
+  | 'empty_click';
 
 interface NoteStep {
   lead: number | null; // MIDI note
@@ -1415,6 +1416,23 @@ class ChiptuneEngine {
           osc.start(t + i * 0.05);
           osc.stop(t + i * 0.05 + 0.18);
         });
+        break;
+      }
+
+      case 'empty_click': {
+        // Crisp dry metallic revolver hammer click on an empty chamber
+        this.playFilteredNoise(t, 0.028, 'highpass', 3400, 1800, 2.2, 0.24 * v);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1480, t);
+        osc.frequency.exponentialRampToValueAtTime(620, t + 0.042);
+        gain.gain.setValueAtTime(0.22 * v, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+        osc.connect(gain);
+        gain.connect(this.sfxGain!);
+        osc.start(t);
+        osc.stop(t + 0.055);
         break;
       }
 

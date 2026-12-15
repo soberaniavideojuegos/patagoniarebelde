@@ -1,4 +1,4 @@
-export type ActId = 1 | 2 | 3 | 4;
+export type ActId = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type GameScreen =
   | 'TITLE'
@@ -20,7 +20,11 @@ export type SpeakerId =
   | 'militante'
   | 'salvadora'
   | 'socialista'
-  | 'comunista';
+  | 'comunista'
+  | 'facon'
+  | 'maud'
+  | 'paulina'
+  | 'wilckens';
 
 export interface DialogueLine {
   speaker: SpeakerId;
@@ -36,7 +40,19 @@ export interface Platform {
   w: number;
   h: number;
   kind: 'ground' | 'barricade' | 'balcony' | 'roof' | 'ledge' | 'stone' | 'ice' | 'dock';
-  propStyle?: 'cart' | 'kiosk' | 'cobble_barricade' | 'wagon' | 'scaffold' | 'wool_bales' | 'dock_crates' | 'patagonia_shed' | 'tranquera';
+  propStyle?:
+    | 'cart'
+    | 'kiosk'
+    | 'cobble_barricade'
+    | 'wagon'
+    | 'scaffold'
+    | 'wool_bales'
+    | 'dock_crates'
+    | 'patagonia_shed'
+    | 'tranquera'
+    | 'train_wagon'
+    | 'train_locomotive'
+    | 'station_tehuelches';
   grabbable?: boolean;
   oneWay?: boolean;
 }
@@ -48,7 +64,20 @@ export interface ShadowZone {
   w: number;
   h: number;
   label?: string;
-  coverKind?: 'shadow' | 'column' | 'carriage' | 'kiosk' | 'coiron' | 'wool_bales' | 'wool_cart' | 'iron_shed';
+  coverKind?:
+    | 'shadow'
+    | 'column'
+    | 'carriage'
+    | 'kiosk'
+    | 'coiron'
+    | 'wool_bales'
+    | 'wool_cart'
+    | 'iron_shed'
+    | 'overturned_cart'
+    | 'railway_crates'
+    | 'canadon_rock'
+    | 'palermo_tree'
+    | 'zaguan_pillar';
 }
 
 export interface PatrolGuard {
@@ -60,11 +89,13 @@ export interface PatrolGuard {
   speed: number;
   visionRange: number;
   dir: 1 | -1;
-  kind: 'police' | 'warden' | 'liga';
+  kind: 'police' | 'warden' | 'liga' | 'soldier';
   hp?: number;
   hasShield?: boolean;
   isShooter?: boolean;
+  isMgGunner?: boolean;
   isEscort?: boolean;
+  offDuty?: boolean;
   keyGateId?: string;
 }
 
@@ -74,7 +105,7 @@ export interface HazardZone {
   y: number;
   w: number;
   h: number;
-  kind: 'barbed_wire' | 'cliff_gap' | 'dry_gully';
+  kind: 'barbed_wire' | 'cliff_gap' | 'dry_gully' | 'meltwater_ford';
   label?: string;
 }
 
@@ -87,6 +118,7 @@ export interface WorkerAllyDef {
   kind: 'fighter' | 'banner' | 'lookout' | 'prisoner';
   rallied?: boolean;
   hasFlag?: boolean;
+  displayName?: string;
 }
 
 export interface CavalryUnit {
@@ -127,12 +159,11 @@ export interface Interactable {
     | 'medkit'
     | 'barricade_build'
     | 'historic_object'
-    | 'coalition_stop'
     | 'printing_press'
-    | 'fusebox'
     | 'telegraph_pole'
     | 'estancia_post'
     | 'horse_trough'
+    | 'retreat_signal'
     | 'exit_door'
     | 'escape_boat';
   label: string;
@@ -202,6 +233,13 @@ export interface PamphletDef {
   locationHint: string;
 }
 
+export interface MountedPatrolZoneDef {
+  id: string;
+  triggerX: number;
+  endX: number;
+  coatStyle?: 'dark' | 'tordillo';
+}
+
 export interface ActDefinition {
   id: ActId;
   roman: string;
@@ -224,10 +262,11 @@ export interface ActDefinition {
   worldWidth: number;
   spawn: { x: number; y: number };
   hasWarmthMechanic?: boolean;
-  playerVariant?: 'simon' | 'militante';
+  playerVariant?: 'simon' | 'militante' | 'facon_grande' | 'maud_foster' | 'kurt_wilckens';
   ammoVariant?: 'stone' | 'flyer';
   isExtraAct?: boolean;
   carriage?: CarriageDef;
+  mountedPatrolZones?: MountedPatrolZoneDef[];
   openingDialogue: DialogueLine[];
   closingDialogue: DialogueLine[];
   platforms: Platform[];
@@ -337,7 +376,9 @@ export type BadgeId =
   | 'evasion_austral'
   | 'revolucionario'
   | 'tres_actos'
-  | 'indulto_1930';
+  | 'paso_chile'
+  | 'la_catalana'
+  | 'kurt_wilckens';
 
 export interface BadgeDef {
   id: BadgeId;
@@ -379,9 +420,9 @@ export const CAMPAIGN_BADGES: BadgeDef[] = [
   },
   {
     id: 'evasion_austral',
-    title: 'Rumbo al Canal Beagle',
-    condition: 'Completa la fuga del Penal de Ushuaia (Acto III).',
-    icon: 'anchor',
+    title: 'La Columna del Norte',
+    condition: 'Completa el Acto III en Estación Tehuelches y Estación Jaramillo.',
+    icon: 'flag',
   },
   {
     id: 'revolucionario',
@@ -392,14 +433,26 @@ export const CAMPAIGN_BADGES: BadgeDef[] = [
   {
     id: 'tres_actos',
     title: 'Crónica Completa',
-    condition: 'Completa los tres actos de la campaña.',
+    condition: 'Completa los cuatro actos de la campaña.',
     icon: 'star',
   },
   {
-    id: 'indulto_1930',
-    title: 'Libertad al Preso 155',
-    condition: 'Completa el Acto Extra: Campaña por la liberación (1920–1930).',
+    id: 'paso_chile',
+    title: 'Paso de la Cordillera',
+    condition: 'Cruza el hito fronterizo hacia Chile en el Acto IV.',
     icon: 'flag',
+  },
+  {
+    id: 'la_catalana',
+    title: 'Dignidad de La Catalana',
+    condition: 'Completa el Acto Extra I en Puerto San Julián.',
+    icon: 'users',
+  },
+  {
+    id: 'kurt_wilckens',
+    title: 'Viento en Fitz Roy',
+    condition: 'Completa el Acto Extra II con Kurt Wilckens en Buenos Aires.',
+    icon: 'target',
   },
 ];
 
@@ -456,6 +509,10 @@ export interface HudSnapshot {
   windDir?: 1 | -1;
   isMounted?: boolean;
   canWhistleHorse?: boolean;
+  bullets?: number;
+  maxBullets?: number;
+  act3MgCleared?: boolean;
+  act3RetreatSignaled?: boolean;
 }
 
 export interface CampaignStats {

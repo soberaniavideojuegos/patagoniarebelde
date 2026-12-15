@@ -245,6 +245,11 @@ export function GameHud({
     }
   }, [paused]);
 
+  useEffect(() => {
+    setCrouchToggled(false);
+    virtualMoveRef.current('down', false);
+  }, [hud.isMounted]);
+
   // Reset virtual inputs only when the HUD actually unmounts (e.g., entering dialogue/game-over)
   useEffect(() => {
     return () => {
@@ -621,10 +626,44 @@ export function GameHud({
 
               <span className="text-[#f3ece2]/25" aria-hidden="true">|</span>
 
+              {/* Act III / Act VI counted bullets readout */}
+              {(hud.actId === 3 || hud.actId === 6) && (hud.bullets ?? 0) > 0 && (
+                <>
+                  <div
+                    className="flex items-center gap-1 bg-[#e09f3e]/18 border border-[#e09f3e]/55 rounded px-1.5 py-0.5"
+                    title={
+                      hud.actId === 6
+                        ? 'Balas del revólver Colt tras la detonación.'
+                        : 'Balas contadas del revólver. Al agotarse volvés a tirar piedras.'
+                    }
+                    aria-label={`Balas ${hud.bullets}`}
+                  >
+                    <svg viewBox="0 0 16 16" className={compactLandscape ? 'w-3 h-3' : 'w-3.5 h-3.5'}>
+                      <path
+                        d="M5,14 L5,6 C5,3.5 6.5,2 8,2 C9.5,2 11,3.5 11,6 L11,14 Z"
+                        fill="#e09f3e"
+                        stroke="#f3ece2"
+                        strokeOpacity="0.65"
+                        strokeWidth="1"
+                      />
+                      <line x1="5" y1="8.5" x2="11" y2="8.5" stroke="#120f0d" strokeWidth="1" />
+                    </svg>
+                    <span
+                      className={`font-mono tabular-nums text-[#f2ca68] font-semibold ${
+                        compactLandscape ? 'text-[10px]' : 'text-[11px] sm:text-xs'
+                      }`}
+                    >
+                      Balas: {hud.bullets}
+                    </span>
+                  </div>
+                  <span className="text-[#f3ece2]/25" aria-hidden="true">|</span>
+                </>
+              )}
+
               {/* Cobblestone or Flyer ammo readout */}
               <div
                 className="flex items-center gap-1"
-                aria-label={`${isFlyer ? 'Volantes' : 'Adoquines'} ${hud.stones} de ${hud.maxStones}`}
+                aria-label={`${isFlyer ? 'Volantes' : 'Piedras'} ${hud.stones} de ${hud.maxStones}`}
               >
                 {isFlyer ? (
                   <svg viewBox="0 0 16 16" className={compactLandscape ? 'w-3 h-3' : 'w-3.5 h-3.5'}>
@@ -712,6 +751,20 @@ export function GameHud({
                 </>
               )}
 
+              {hud.actId === 3 && hud.act3MgCleared && !hud.act3RetreatSignaled && (
+                <>
+                  <span className="text-[#f3ece2]/25" aria-hidden="true">|</span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-semibold text-[#78b889] ${
+                      compactLandscape ? 'text-[10px]' : 'text-[11px] sm:text-xs'
+                    }`}
+                    title="Ametralladora del tren silenciada"
+                  >
+                    Vía despejada
+                  </span>
+                </>
+              )}
+
               {Boolean(hud.coalitionTotal && hud.coalitionTotal > 0) && (
                 <>
                   <span className="text-[#f3ece2]/25" aria-hidden="true">|</span>
@@ -732,8 +785,16 @@ export function GameHud({
             {/* Stamina meter */}
             <div
               className={`flex items-center gap-1.5 ${compactLandscape ? 'mt-1' : 'mt-1.5 sm:mt-2 sm:gap-2'}`}
-              aria-label={`Estamina ${hud.stamina} por ciento${hud.staminaExhausted ? ', fatigado' : ''}`}
-              title="Estamina: se consume al correr, saltar o esquivar; se recupera al permanecer quieto"
+              aria-label={
+                hud.isMounted
+                  ? `Estamina del caballo ${hud.stamina} por ciento${hud.staminaExhausted ? ', agotado' : ''}`
+                  : `Estamina ${hud.stamina} por ciento${hud.staminaExhausted ? ', fatigado' : ''}`
+              }
+              title={
+                hud.isMounted
+                  ? 'Estamina del caballo: se consume al galopar, saltar o abrir paso; se recupera al frenar o en las aguadas'
+                  : 'Estamina: se consume al correr, saltar o esquivar; se recupera al permanecer quieto'
+              }
             >
               <Wind
                 className={`shrink-0 ${compactLandscape ? 'w-3 h-3' : 'w-3.5 h-3.5'} ${
@@ -744,6 +805,11 @@ export function GameHud({
                       : 'text-[#78b889]'
                 }`}
               />
+              {hud.isMounted && (
+                <span className="text-[10px] font-semibold text-[#e09f3e] shrink-0">
+                  Caballo
+                </span>
+              )}
               <div className="flex-1 h-1.5 bg-[#26201c] rounded-sm overflow-hidden">
                 <div
                   className={`h-full transition-all duration-100 ${
@@ -761,7 +827,7 @@ export function GameHud({
                   hud.staminaExhausted ? 'text-[#fca5a5] font-semibold' : 'text-[#d4c8b6]'
                 }`}
               >
-                {hud.staminaExhausted ? 'Fatiga' : `${hud.stamina}%`}
+                {hud.staminaExhausted ? (hud.isMounted ? 'Agotado' : 'Fatiga') : `${hud.stamina}%`}
               </span>
               {!compactLandscape && (
                 <button
@@ -964,11 +1030,15 @@ export function GameHud({
               ? 'Shift: Caminar / Correr · Q / Clic: Tirar volante · F: Empujón · C / Ctrl: Esquive ágil · S: Agacharse · E: Interactuar'
               : hud.actId === 2
                 ? hud.isMounted
-                  ? 'Shift: Trote / Galope tendido · Espacio: Saltar · E: Desmontar (para sigilo, piedras y firmar vales)'
+                  ? 'Shift: Trote / Galope · Espacio: Saltar · S / C: Agacharse sobre montura · E: Desmontar (sigilo, piedras y vales)'
                   : 'Shift: Caminar / Correr · Q / Clic: Tirar piedra · F: Golpe · S: Agacharse · E: Interactuar / Montar · H: Llamar caballo'
-                : hud.actId === 1
-                  ? 'Shift: Caminar / Correr · Q / Clic: Tirar piedra · F: Golpe · C / Ctrl: Esquivar · S: Agacharse · E: Interactuar'
-                  : 'Shift: Caminar / Correr · Q / Clic: Tirar adoquín · F: Golpe · C / Ctrl: Esquivar · S: Agacharse · E: Interactuar'}
+                : hud.actId === 3
+                  ? `Shift: Caminar / Correr · Q / Clic: ${(hud.bullets ?? 0) > 0 ? `Disparar revólver (${hud.bullets})` : 'Tirar piedra'} · F: Facón · C / Ctrl: Esquivar · S: Agacharse / Cubrirse · E: Interactuar`
+                  : hud.actId === 6
+                    ? (hud.bullets ?? 0) > 0
+                      ? `Q / Clic: Disparar Colt (${hud.bullets}) · Shift: Correr · C / Ctrl: Esquivar`
+                      : 'Shift: Caminar / Correr · Q / Clic: Piedra o bomba frente a 2461 · S: Agacharse · E: Lanzar bomba / Interactuar'
+                    : 'Shift: Caminar / Correr · Q / Clic: Tirar piedra · F: Golpe · C / Ctrl: Esquivar · S: Agacharse · E: Interactuar'}
           </div>
         )}
 
@@ -991,7 +1061,7 @@ export function GameHud({
               )}
               {!crouchToggled && gestureHintVisible && (
                 <div className="px-2.5 py-1 rounded-md bg-[#120f0d]/75 border border-[#f3ece2]/12 text-[10px] sm:text-[11px] text-[#d5c8b6] max-w-[68vw]">
-                  Izq: desliza para caminar/correr/agachar · Der: toca para saltar · Toca arriba/guardia: {isFlyer ? 'volante' : hud.actId === 1 || hud.actId === 2 ? 'piedra' : 'adoquín'} · Desliza der: esquivar
+                  Izq: desliza para caminar/correr/agachar · Der: toca para saltar · Toca arriba/guardia: {isFlyer ? 'volante' : (hud.actId === 3 || hud.actId === 6) && (hud.bullets ?? 0) > 0 ? 'disparo' : 'piedra'} · Desliza der: esquivar
                 </div>
               )}
             </div>
@@ -1007,7 +1077,7 @@ export function GameHud({
                   }}
                   className="pointer-events-auto min-w-[84px] h-12 px-4 rounded-md bg-[#2a1f19]/92 active:bg-[#3f2e25] border-2 border-[#f3ece2]/55 text-xs sm:text-sm font-bold text-[#f3ece2] shadow-lg transition-transform active:scale-95 touch-none select-none"
                 >
-                  {isFlyer ? 'Empujón' : 'Golpe'}
+                  {isFlyer ? 'Empujón' : hud.actId === 3 ? 'Facón' : 'Golpe'}
                 </button>
               )}
               {hud.actId === 2 && !hud.isMounted && hud.canWhistleHorse && onWhistleHorse && (
@@ -1189,28 +1259,39 @@ export function GameHud({
                     hud.nearbyGuardInMelee
                       ? isFlyer
                         ? 'Empujón cercano'
-                        : 'Golpe cercano'
-                      : isFlyer
-                        ? 'Tirar volante'
-                        : hud.actId === 1 || hud.actId === 2
-                          ? 'Tirar piedra'
-                          : 'Arrojar adoquín'
+                        : hud.actId === 3
+                          ? 'Facón cercano'
+                          : 'Golpe cercano'
+                      : (hud.actId === 3 || hud.actId === 6) && (hud.bullets ?? 0) > 0
+                        ? 'Disparar bala'
+                        : isFlyer
+                          ? 'Tirar volante'
+                          : 'Tirar piedra'
                   }
                   className={`rounded-xl border-2 font-bold shadow-lg flex flex-col items-center justify-center transition-transform active:scale-95 touch-none select-none ${
                     compactLandscape ? 'w-[76px] h-[56px] text-xs' : 'w-[84px] h-[62px] text-xs'
                   } ${
                     hud.nearbyGuardInMelee
                       ? 'bg-[#b52222]/92 border-[#f3ece2] text-[#f3ece2]'
-                      : hud.stones > 0
-                        ? 'bg-[#251f1b]/92 border-[#f3ece2]/45 text-[#f3ece2]'
-                        : 'bg-[#171310]/80 border-[#f3ece2]/15 text-[#8c7f72]'
+                      : (hud.actId === 3 || hud.actId === 6) && (hud.bullets ?? 0) > 0
+                        ? 'bg-[#2c2115]/94 border-[#e09f3e] text-[#f3ece2]'
+                        : hud.stones > 0
+                          ? 'bg-[#251f1b]/92 border-[#f3ece2]/45 text-[#f3ece2]'
+                          : 'bg-[#171310]/80 border-[#f3ece2]/15 text-[#8c7f72]'
                   }`}
                 >
                   {hud.nearbyGuardInMelee ? (
-                    <span>{isFlyer ? 'Empujón' : 'Golpe'}</span>
+                    <span>{isFlyer ? 'Empujón' : hud.actId === 3 ? 'Facón' : 'Golpe'}</span>
+                  ) : (hud.actId === 3 || hud.actId === 6) && (hud.bullets ?? 0) > 0 ? (
+                    <>
+                      <span>Disparar</span>
+                      <span className="font-mono text-[11px] text-[#f2ca68] tabular-nums">
+                        ×{hud.bullets}
+                      </span>
+                    </>
                   ) : (
                     <>
-                      <span>{isFlyer ? 'Volante' : hud.actId === 1 || hud.actId === 2 ? 'Piedra' : 'Adoquín'}</span>
+                      <span>{isFlyer ? 'Volante' : 'Piedra'}</span>
                       <span className="font-mono text-[11px] text-[#e09f3e] tabular-nums">
                         ×{hud.stones}
                       </span>
