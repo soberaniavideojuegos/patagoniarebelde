@@ -61,7 +61,7 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
     excerpt:
       'Los estancieros abonarán salarios en moneda nacional, proveerán vivienda seca, catres, velas y botiquín en castellano, y se comprometen a no tomar represalias contra los huelguistas.',
     historicalNote:
-      'La primera huelga concluyó en febrero de 1921 con un triunfo parcial obrero tras la mediación del teniente coronel Héctor Benigno Varela y el gobernador Ángel Ignacio Yza. Sin embargo, apenas se retiró la tropa en mayo, los grandes estancieros nucleados en la Sociedad Rural desconocieron el convenio: pagaron nuevamente en vales, despidieron a los delegados y difundieron listas negras en toda la estepa para impedirles conseguir trabajo.',
+      'La primera huelga concluyó en febrero de 1921 con un triunfo parcial obrero tras la mediación del teniente coronel Héctor Benigno Varela y el gobernador Ángel Ignacio Yza. Sin embargo, apenas se retiró la tropa en mayo, los grandes estancieros nucleados en la Sociedad Rural desconocieron el convenio: pagaron nuevamente en vales, despidieron a los delegados y difundieron listas negras para impedirles conseguir trabajo.',
     locationHint: 'Acto II · Camino llano rumbo a Estancia Bella Vista',
   },
   {
@@ -208,8 +208,8 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
   {
     id: 'pamphlet_5_2',
     actId: 5,
-    x: 2880,
-    y: 472,
+    x: 1294,
+    y: 528,
     publication: 'Archivo de la Memoria Austral · Osvaldo Bayer',
     quoteSource: 'Síntesis histórica · Registro policial y memoria oral de Puerto San Julián (1922)',
     dateLabel: 'Febrero de 1922',
@@ -217,8 +217,8 @@ export const HISTORICAL_PAMPHLETS: PamphletDef[] = [
     excerpt:
       'Detenidas por la policía local e interrogadas por desacato moral, ninguna pidió disculpas; fueron desterradas de la localidad por negarse a atender a la tropa.',
     historicalNote:
-      'Mientras buena parte de los notables locales agasajaba a los oficiales del 10° de Caballería, fueron cinco trabajadoras sexuales —en su mayoría hijas de obreros e inmigrantes— quienes señalaron públicamente los crímenes de la estepa. Tras ser arrestadas por una comisión policial, sufrieron el destierro del pueblo. Años más tarde, Maud Foster volvió a establecerse en Puerto San Julián, donde hoy descansa y donde su gesto pasó a la memoria popular patagónica.',
-    locationHint: 'Acto Extra I · Techo del galpón frente a la esquina del puerto',
+      'Mientras buena parte de los notables locales agasajaba a los oficiales del 10° de Caballería, fueron cinco prostitutas —en su mayoría hijas de obreros e inmigrantes— quienes señalaron públicamente los crímenes cometidos contra los obreros. Tras ser arrestadas por una comisión policial, sufrieron el destierro del pueblo. Años más tarde, Maud Foster volvió a establecerse en Puerto San Julián, donde hoy descansa y donde su gesto pasó a la memoria popular patagónica.',
+    locationHint: 'Acto Extra I · Sobre el carro antes de llegar a La Catalana',
   },
 
   // ==================== ACTO EXTRA II: KURT WILCKENS · CALLE FITZ ROY (27 DE ENERO DE 1923) ====================
