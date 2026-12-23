@@ -400,46 +400,68 @@ export function TitleScreen({
                 })()}
               </div>
 
-              {/* Extra Acts Section (playable directly, separate from the 4-act main campaign) */}
-              <div className="border-t border-[#f3ece2]/12 pt-3.5 mt-4">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-semibold text-[#e09f3e]">
-                    Actos extra
-                  </span>
-                  <span className="text-[11px] text-[#9e9081]">
-                    Episodios autónomos de la memoria obrera
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {([5, 6] as ActId[]).map((id) => {
-                    const act = ACTS[id];
-                    const done = completedActs.includes(id);
-                    const protagonistName = id === 5 ? 'Maud Foster' : 'Kurt Wilckens';
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => onStartAct(id)}
-                        title={`${act.roman}: ${act.title} (${act.dateLabel})`}
-                        className="text-left px-3.5 py-2.5 min-h-[44px] rounded-md border transition-colors bg-[#1d1514]/90 hover:bg-[#281b19] border-[#e09f3e]/30 hover:border-[#e09f3e]/75 cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between text-xs mb-0.5">
-                          <span className="font-semibold text-[#e09f3e]">{act.roman}</span>
-                          <span className="font-mono tabular-nums text-[11px] text-[#cbbda9]">
-                            {done ? 'Completado' : act.dateLabel.split(' ').pop()}
-                          </span>
-                        </div>
-                        <div className="text-sm font-semibold truncate text-[#f3ece2]">
-                          {act.title}
-                        </div>
-                        <div className="text-[11px] text-[#b9ab98] truncate mt-0.5">
-                          {act.locationLabel.split(' · ').pop()} · {protagonistName}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* Extra Acts Section (sequentially unlocked after completing Act IV) */}
+              {(() => {
+                const visibleExtraActs: ActId[] = [];
+                if (
+                  completedActs.includes(4) ||
+                  completedActs.includes(5) ||
+                  completedActs.includes(6)
+                ) {
+                  visibleExtraActs.push(5);
+                }
+                if (completedActs.includes(5) || completedActs.includes(6)) {
+                  visibleExtraActs.push(6);
+                }
+                if (visibleExtraActs.length === 0) return null;
+                return (
+                  <div className="border-t border-[#f3ece2]/12 pt-3.5 mt-4">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-xs font-semibold text-[#e09f3e]">
+                        Actos extra
+                      </span>
+                      <span className="text-[11px] text-[#9e9081]">
+                        Episodios autónomos de la memoria obrera
+                      </span>
+                    </div>
+                    <div
+                      className={`grid gap-2.5 ${
+                        visibleExtraActs.length === 1
+                          ? 'grid-cols-1 sm:max-w-sm'
+                          : 'grid-cols-1 sm:grid-cols-2'
+                      }`}
+                    >
+                      {visibleExtraActs.map((id) => {
+                        const act = ACTS[id];
+                        const done = completedActs.includes(id);
+                        const protagonistName = id === 5 ? 'Maud Foster' : 'Kurt Wilckens';
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => onStartAct(id)}
+                            title={`${act.roman}: ${act.title} (${act.dateLabel})`}
+                            className="text-left px-3.5 py-2.5 min-h-[44px] rounded-md border transition-colors bg-[#1d1514]/90 hover:bg-[#281b19] border-[#e09f3e]/30 hover:border-[#e09f3e]/75 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between text-xs mb-0.5">
+                              <span className="font-semibold text-[#e09f3e]">{act.roman}</span>
+                              <span className="font-mono tabular-nums text-[11px] text-[#cbbda9]">
+                                {done ? 'Completado' : act.dateLabel.split(' ').pop()}
+                              </span>
+                            </div>
+                            <div className="text-sm font-semibold truncate text-[#f3ece2]">
+                              {act.title}
+                            </div>
+                            <div className="text-[11px] text-[#b9ab98] truncate mt-0.5">
+                              {act.locationLabel.split(' · ').pop()} · {protagonistName}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Right Column: Campaign Badges Showcase */}
@@ -464,6 +486,7 @@ export function TitleScreen({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
                 {CAMPAIGN_BADGES.map((badge) => {
                   const unlocked = unlockedBadges.includes(badge.id);
+                  const isVeiled = !unlocked && Boolean(badge.secretHint);
                   return (
                     <div
                       key={badge.id}
@@ -488,10 +511,10 @@ export function TitleScreen({
                             unlocked ? 'text-[#f3ece2]' : 'text-[#b5a899]'
                           }`}
                         >
-                          {badge.title}
+                          {isVeiled ? 'Insignia oculta' : badge.title}
                         </div>
                         <div className="text-[11px] text-[#9e9081] leading-snug mt-0.5">
-                          {badge.condition}
+                          {isVeiled ? badge.secretHint : badge.condition}
                         </div>
                       </div>
                     </div>

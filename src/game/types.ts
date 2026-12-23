@@ -384,6 +384,7 @@ export interface BadgeDef {
   id: BadgeId;
   title: string;
   condition: string;
+  secretHint?: string;
   icon: 'shadow' | 'flag' | 'shield' | 'users' | 'target' | 'anchor' | 'flame' | 'star';
 }
 
@@ -410,18 +411,21 @@ export const CAMPAIGN_BADGES: BadgeDef[] = [
     id: 'solidaridad_fora',
     title: 'Solidaridad obrera',
     condition: 'Auxilia a los 3 heridos y reagrupa obreros en el Acto I.',
+    secretHint: 'Avanza en el Acto I para descubrirla.',
     icon: 'users',
   },
   {
     id: 'justicia_recoleta',
     title: 'Disciplina en la estepa',
     condition: 'Completa el Acto II en la estepa sin caer ni usar checkpoints.',
+    secretHint: 'Avanza en el Acto II para descubrirla.',
     icon: 'target',
   },
   {
     id: 'evasion_austral',
     title: 'La columna del norte',
     condition: 'Completa el Acto III en Estación Tehuelches y Estación Jaramillo.',
+    secretHint: 'Completa el Acto III para descubrirla.',
     icon: 'flag',
   },
   {
@@ -440,18 +444,21 @@ export const CAMPAIGN_BADGES: BadgeDef[] = [
     id: 'paso_chile',
     title: 'Paso de la cordillera',
     condition: 'Cruza el hito fronterizo hacia Chile en el Acto IV.',
+    secretHint: 'Completa el Acto IV para descubrirla.',
     icon: 'flag',
   },
   {
     id: 'la_catalana',
     title: 'Dignidad de La Catalana',
     condition: 'Completa el Acto Extra I en Puerto San Julián.',
+    secretHint: 'Completa el Acto Extra I para descubrirla.',
     icon: 'users',
   },
   {
     id: 'kurt_wilckens',
     title: 'Justicia en Fitz Roy',
     condition: 'Completa el Acto Extra II con Kurt Wilckens en Buenos Aires.',
+    secretHint: 'Completa el Acto Extra II para descubrirla.',
     icon: 'target',
   },
 ];
