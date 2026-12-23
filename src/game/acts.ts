@@ -33,13 +33,13 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'compa',
         name: 'Estibador del muelle',
         role: 'Sociedad Obrera · Río Gallegos',
-        text: '¡Soto! La policía territorial y la Liga Patriótica acordonaron los galpones de lana y detuvieron a tres compañeros en la costa. La Sociedad Rural se niega siquiera a recibir el pliego.',
+        text: '¡Soto! La policía territorial y la Liga Patriótica acordonaron los galpones de lana y dejaron tres compañeros heridos en la costa. La Sociedad Rural se niega siquiera a recibir el pliego.',
       },
       {
         speaker: 'simon',
         name: 'Antonio Soto',
         role: 'Secretario de la Sociedad Obrera · FORA',
-        text: 'Primero lo urgente: tenemos que asistir a los 3 compañeros heridos en el camino con [E] —sin ellos no podremos abrir el retén policial rumbo a la Sociedad Obrera. Recoge piedras del ripio (Q para arrojar, F de cerca) y cúbrete entre coirones y fardos.',
+        text: 'Primero lo urgente: tenemos que asistir a los 3 compañeros heridos en el camino —sin ellos no podremos abrir el retén policial rumbo a la Sociedad Obrera. Recoge piedras del ripio y cúbrete entre coirones y fardos.',
       },
     ],
     closingDialogue: [
@@ -146,7 +146,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
 
       { id: 'hist1_banner', x: 1705, y: 550, w: 38, h: 50, kind: 'historic_object', label: 'Alzar la bandera caída de la Sociedad Obrera' },
       { id: 'sp1_2', x: 1895, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
-      { id: 'com1_2', x: 2560, y: 550, w: 40, h: 50, kind: 'comrade', label: 'Asistir al peón detenido' },
+      { id: 'com1_2', x: 2560, y: 550, w: 40, h: 50, kind: 'comrade', label: 'Asistir al peón herido' },
       { id: 'sp1_shed1', x: 2715, y: 447, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
       { id: 'med1_1', x: 2970, y: 510, w: 34, h: 30, kind: 'medkit', label: 'Botiquín en castellano (+2 Vitalidad)' },
       { id: 'br1_2', x: 3068, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
@@ -180,7 +180,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
             speaker: 'compa',
             name: 'Peón de galpón',
             role: 'Barrio de Galpones · Río Gallegos',
-            text: '¡Soto! Pulsa E junto a nosotros —o alza nuestra bandera roja atrás— para reagrupar a los peones y portuarios. La Liga Patriótica y la policía vigilan la carga de lana.',
+            text: '¡Soto! Reagrupanos acá —o alza nuestra bandera roja atrás— para sumar a los peones y portuarios. La Liga Patriótica y la policía vigilan la carga de lana.',
           },
         ],
         alliesAlreadyRalliedLines: [
@@ -210,7 +210,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
         id: 'dil1_asamblea',
         triggerX: 1555,
         actLabel: 'Acto I · Noviembre de 1920 · Río Gallegos',
-        title: 'Asamblea en la Sociedad Obrera',
+        title: 'Asamblea obrera en los galpones',
         context:
           'Los delegados discuten a la intemperie: la Sociedad Rural ofrece una tregua parcial solo para los estibadores del muelle, dejando afuera a los peones de estancia y manteniendo detenidos a los presos sindicales.',
         choices: [
@@ -245,7 +245,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
     historicalBrief:
       'En febrero de 1921 la primera huelga logró un triunfo parcial con un convenio firmado tras la mediación del teniente coronel Varela. Pero apenas se retiró el ejército, los estancieros incumplieron lo pactado, impusieron listas negras y despidieron delegados, desatando la segunda gran huelga rural por las estancias de Santa Cruz.',
     objectiveSummary:
-      'Recorre la estepa, suma peones y firma vales formales de la Sociedad Obrera en las 3 estancias (Bella Vista, La Flor y El Tero) y reúne la columna rumbo a Estación Jaramillo.',
+      'Recorre la estepa, suma peones y firma vales formales de la Sociedad Obrera en las 3 estancias (Bella Vista, Estancia El Cóndor y El Tero) para coordinar la huelga con la columna del norte.',
     palette: {
       skyTop: '#2c3a47',
       skyBottom: '#8f989e',
@@ -268,7 +268,13 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'simon',
         name: 'Antonio Soto',
         role: 'Sociedad Obrera de Santa Cruz · FORA',
-        text: 'Entonces la estepa entera vuelve a parar. Recorreremos Bella Vista, La Flor y El Tero para sumar a los peones en huelga y dejar vales firmados por víveres y caballos, con disciplina obrera.',
+        text: 'Entonces la estepa entera vuelve a parar. Recorreremos Bella Vista, El Cóndor y El Tero para sumar a los peones en huelga y dejar vales firmados por víveres y caballos, con disciplina obrera.',
+      },
+      {
+        speaker: 'simon',
+        name: 'Antonio Soto',
+        role: 'Sociedad Obrera de Santa Cruz · FORA',
+        text: 'La Liga Patriótica, el gobernador y la prensa alineada con la Sociedad Rural nos acusan de «extranjeros» mientras compañías británicas y grandes terratenientes de afuera se reparten la tierra de Santa Cruz. Quieren desviar la discusión, pero van a tener que responder a nuestra unidad como clase.',
       },
       {
         speaker: 'compa',
@@ -282,19 +288,19 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'compa',
         name: 'Chasqui a caballo',
         role: 'Enlace desde Río Gallegos · Noviembre de 1921',
-        text: '¡Soto, malas noticias del puerto! El teniente coronel Varela desembarcó otra vez en Río Gallegos con el 10° de Caballería… pero esta vez no viene a mediar: trae orden de represión sin cuartel.',
+        text: '¡Soto, malas noticias del puerto! El teniente coronel Varela desembarcó el 10 de noviembre en Río Gallegos con el 10° de Caballería… pero esta vez no viene a mediar: trae orden de represión sin cuartel.',
       },
       {
         speaker: 'simon',
         name: 'Antonio Soto',
         role: 'Columna Rural · Rumbo al norte',
-        text: '¿Y la columna de José «Facón Grande» Font? Tenemos que avisarles antes de que los rodeen en la línea del ferrocarril.',
+        text: 'Hay que despachar un chasqui urgente hacia el norte —donde José «Facón Grande» Font organiza a los carreros sobre el ramal de Puerto Deseado— antes de que el 10° de Caballería corte la línea.',
       },
       {
         speaker: 'compa',
         name: 'Chasqui a caballo',
-        role: 'Rumbo a Estación Jaramillo',
-        text: 'Facón Grande resiste hacia el norte, cerca de Estación Jaramillo. ¡La columna entera está lista para marchar!',
+        role: 'Enlace hacia la columna del norte',
+        text: 'Partimos ya mismo para coordinar con el norte. ¡La columna entera está lista para marchar!',
       },
     ],
     mountedPatrolZones: [
@@ -313,15 +319,15 @@ export const ACTS: Record<ActId, ActDefinition> = {
       { id: 's2_1', x: 3045, y: 484, w: 265, h: 16, kind: 'roof', propStyle: 'patagonia_shed', grabbable: true, oneWay: true },
       { id: 'b2_3', x: 4050, y: 542, w: 130, h: 58, kind: 'barricade', propStyle: 'cart', grabbable: true },
 
-      // Persecución 1 — Estepa abierta entre Bella Vista y La Flor (~4180 px: 2 zanjas + 3 tranqueras + aguada intermedia)
+      // Persecución 1 — Estepa abierta entre Bella Vista y Estancia El Cóndor (~4180 px: 2 zanjas + 3 tranqueras + aguada intermedia)
       { id: 'tr2_2', x: 5780, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
       { id: 'tr2_2b', x: 6960, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
       { id: 'tr2_2c', x: 8160, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
 
-      // Tramo 3: Estancia La Flor
+      // Tramo 3: Estancia El Cóndor
       { id: 'b2_4', x: 9560, y: 540, w: 125, h: 60, kind: 'barricade', propStyle: 'dock_crates', grabbable: true },
 
-      // Persecución 2 — Estepa abierta entre La Flor y El Tero (~4160 px: 3 tranqueras + 2 zanjones + aguada intermedia)
+      // Persecución 2 — Estepa abierta entre Estancia El Cóndor y El Tero (~4160 px: 3 tranqueras + 2 zanjones + aguada intermedia)
       { id: 'tr2_3', x: 11020, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
       { id: 'tr2_3b', x: 12840, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
       { id: 'tr2_3c', x: 13980, y: 562, w: 96, h: 38, kind: 'barricade', propStyle: 'tranquera', grabbable: true },
@@ -348,7 +354,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
       { id: 'g2_2', x: 3175, y: 600, minX: 3040, maxX: 3340, speed: 92, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
       { id: 'g2_2b', x: 3470, y: 600, minX: 3345, maxX: 3580, speed: 94, visionRange: 210, dir: -1, kind: 'police', hp: 3 },
 
-      // Tramo 3: Estancia La Flor + salida antes del segundo tramo de persecución
+      // Tramo 3: Estancia El Cóndor + salida antes del segundo tramo de persecución
       { id: 'g2_3', x: 9180, y: 600, minX: 9060, maxX: 9330, speed: 96, visionRange: 215, dir: -1, kind: 'police', hp: 3, hasShield: true },
       { id: 'g2_3b', x: 9400, y: 600, minX: 9270, maxX: 9500, speed: 95, visionRange: 210, dir: -1, kind: 'liga', hp: 2 },
       { id: 'g2_4', x: 10060, y: 600, minX: 9970, maxX: 10150, speed: 94, visionRange: 210, dir: -1, kind: 'police', hp: 2 },
@@ -420,7 +426,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
         label: 'Aguada de descanso',
       },
 
-      // Tramo 3: Estancia La Flor (2/3)
+      // Tramo 3: Estancia El Cóndor (2/3)
       { id: 'br2_2', x: 8720, y: 550, w: 44, h: 50, kind: 'brazier', label: 'Fogón de campaña' },
       { id: 'sp2_3', x: 8800, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras (+3)' },
       {
@@ -466,14 +472,14 @@ export const ACTS: Record<ActId, ActDefinition> = {
         w: 130,
         h: 120,
         kind: 'exit_door',
-        label: 'Reunir la columna rumbo a Estación Jaramillo',
+        label: 'Reunir la columna para coordinar con el norte',
       },
     ],
     gates: [],
     checkpoints: [
       { id: 'cp2_1', x: 100, y: 600, sceneName: 'Cruce de la Estepa' },
       { id: 'cp2_2', x: 2480, y: 600, sceneName: 'Estancia Bella Vista' },
-      { id: 'cp2_3', x: 8670, y: 600, sceneName: 'Estancia La Flor' },
+      { id: 'cp2_3', x: 8670, y: 600, sceneName: 'Estancia El Cóndor' },
       { id: 'cp2_4', x: 14480, y: 600, sceneName: 'Estancia El Tero' },
     ],
     dialogueTriggers: [
@@ -555,7 +561,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'facon',
         name: 'José «Facón Grande» Font',
         role: 'Delegado de la Columna del Norte',
-        text: 'No vamos a entregar a los muchachos sin pelear ni sin garantías. Reagrupemos a los carreros por la vía y veamos quién baja de esos vagones.',
+        text: 'No vamos a entregar a los muchachos sin pelear. Reagrupemos a los carreros por la vía y veamos quién baja de esos vagones.',
       },
     ],
     closingDialogue: [
@@ -701,13 +707,13 @@ export const ACTS: Record<ActId, ActDefinition> = {
             speaker: 'compa',
             name: 'Peón de vía',
             role: 'Acceso a Estación Tehuelches',
-            text: '¡No es la policía, Font! Es el 10° de Caballería del Ejército, y bajaron una ametralladora en las vías. Tomá este revólver: tiene apenas 3 balas; cuando se acaben, volvemos a tirar piedras.',
+            text: '¡No es la policía, Font! Es el 10° de Caballería del Ejército, y bajaron una ametralladora en las vías. Tomá este revólver: tiene unas pocas balas; cuando se acaben, volvemos a tirar piedras.',
           },
           {
             speaker: 'facon',
             name: 'José «Facón Grande» Font',
             role: 'Columna del Norte · Estación Tehuelches',
-            text: 'Si ya trajeron tropa de línea con ametralladora pesada, cubrite debajo de las ráfagas [S] o flanqueá por los techos de los vagones para silenciarla.',
+            text: 'Si ya trajeron tropa de línea con ametralladora pesada, agachate cuando barran las ráfagas o ganemos los techos de los vagones para silenciarla.',
           },
         ],
       },
@@ -788,13 +794,13 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'simon',
         name: 'Antonio Soto',
         role: 'Sociedad Obrera de Santa Cruz · Días antes de Tehuelches',
-        text: 'Mientras en el norte Facón Grande todavía resiste por la línea férrea, acá quieren encerrarnos contra el lago. Muchos dudan en la asamblea, pero no podemos rendirnos sin garantías reales.',
+        text: 'Mientras Facón Grande sostiene la huelga en el ramal del norte, acá quieren encerrarnos contra el lago. Muchos dudan en la asamblea, pero no podemos rendirnos sin garantías reales.',
       },
       {
         speaker: 'simon',
         name: 'Antonio Soto',
         role: 'Galpones de esquila · La Anita',
-        text: 'Leamos esa proclama y hablemos con los compañeros antes de decidir entre todos cómo abrir paso a través del cerco.',
+        text: 'Leamos esa proclama y hablemos con los compañeros antes de decidir entre todos qué medida vamos a tomar.',
       },
     ],
     closingDialogue: [
@@ -1020,7 +1026,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
     playerVariant: 'maud_foster',
     isExtraAct: true,
     historicalBrief:
-      'El 17 de febrero de 1922, con los fusilamientos de la estepa todavía recientes, patrullas del 10° de Caballería recorren Puerto San Julián tras la campaña rural. Cuando grupos de soldados de franco intentan forzar la entrada de «La Catalana», Maud Foster, Consuelo García, Ángela Fortunato, Amalia Rodríguez y María Juliache —junto a la regenta Paulina Rovira— cierran filas en el patio y el portón.',
+      'El 17 de febrero de 1922, con los fusilamientos de la estepa todavía recientes, patrullas del 10° de Caballería recorren Puerto San Julián tras la campaña rural. Cuando grupos de soldados de franco intentan forzar la entrada de «La Catalana», Maud Foster, Consuelo García, Ángela Fortunato, Amalia Rodríguez y María Juliache —junto a la regenta Paulina Rovira— cierran filas en el zaguán y el portón.',
     objectiveSummary:
       'Cruza la calle con sigilo hasta La Catalana, reúnete con Paulina Rovira y resiste junto a tus 4 compañeras las tandas del 10° hasta enfrentar a la comisión policial.',
     palette: {
@@ -1053,13 +1059,13 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'maud',
         name: 'Maud Foster',
         role: 'En nombre de las cinco mujeres de La Catalana',
-        text: 'Ninguna de nosotras va a pedir perdón ni va a agachar la cabeza ante quienes fusilaron a los peones en la estepa.',
+        text: 'Ninguna de nosotras va a pedir perdón ni va a agachar la cabeza ante quienes fusilaron a los peones.',
       },
       {
         speaker: 'narrator',
         name: 'Memoria de Puerto San Julián',
         role: 'Destierro y dignidad (1922)',
-        text: 'Consuelo García, Ángela Fortunato, Amalia Rodríguez, María Juliache y Maud Foster fueron interrogadas en la comisaría y desterradas del puerto sin retractarse jamás. Años más tarde Maud regresó a San Julián, donde hoy descansa su nombre junto a la dignidad de aquella noche.',
+        text: 'Consuelo García, Ángela Fortunato, Amalia Rodríguez, María Juliache y Maud Foster fueron interrogadas en la comisaría y desterradas del puerto sin retractarse jamás. Años más tarde Maud regresó a San Julián, donde hoy descansan sus restos junto a la dignidad de aquella noche.',
       },
     ],
     platforms: [
@@ -1097,10 +1103,10 @@ export const ACTS: Record<ActId, ActDefinition> = {
     searchlights: [],
     interactables: [
       { id: 'sp5_1', x: 340, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger piedras de la calle (+3)' },
-      { id: 'med5_1', x: 1455, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Agua y paños del patio (+2 Vitalidad)' },
-      { id: 'sp5_2', x: 1765, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger escobas y objetos del patio (+3)' },
+      { id: 'med5_1', x: 1455, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Agua y paños del zaguán (+2 Vitalidad)' },
+      { id: 'sp5_2', x: 1765, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger escobas y palos del zaguán (+3)' },
       { id: 'med5_2', x: 2210, y: 570, w: 34, h: 30, kind: 'medkit', label: 'Botiquín del portón (+2 Vitalidad)' },
-      { id: 'sp5_3', x: 2305, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger objetos de la vereda (+3)' },
+      { id: 'sp5_3', x: 2305, y: 565, w: 36, h: 35, kind: 'stone_pile', label: 'Recoger cascotes y palos de la vereda (+3)' },
       {
         id: 'exit5_comision',
         x: 2230,
@@ -1114,7 +1120,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
     gates: [],
     checkpoints: [
       { id: 'cp5_1', x: 100, y: 600, sceneName: 'Puerto San Julián' },
-      { id: 'cp5_2', x: 1490, y: 600, sceneName: 'Patio de La Catalana' },
+      { id: 'cp5_2', x: 1490, y: 600, sceneName: 'Entrada de La Catalana' },
     ],
     dialogueTriggers: [
       {
@@ -1125,7 +1131,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
             speaker: 'paulina',
             name: 'Paulina Rovira',
             role: 'Regenta de «La Catalana»',
-            text: '¡Llegaste a tiempo, Maud! Suben grupos de soldados de franco desde el puerto con intención de entrar a la fuerza. Consuelo, Ángela, Amalia y María ya están listas en el patio: decidamos cómo frenarlos en el portón.',
+            text: '¡Llegaste a tiempo, Maud! Suben grupos de soldados de franco desde el puerto con intención de entrar a la fuerza. Consuelo, Ángela, Amalia y María ya están listas en el zaguán: decidamos cómo frenarlos en el portón.',
           },
           {
             speaker: 'maud',
@@ -1143,14 +1149,14 @@ export const ACTS: Record<ActId, ActDefinition> = {
         actLabel: 'Acto Extra I · 17 de febrero de 1922 · La Catalana',
         title: 'Defensa del portón de La Catalana',
         context:
-          'Paulina, Consuelo, Ángela, Amalia, María y Maud ya cerraron filas en el patio mientras los primeros soldados de franco del 10° avanzan por la vereda hacia el portón.',
+          'Paulina, Consuelo, Ángela, Amalia, María y Maud ya cerraron filas en el zaguán mientras los primeros soldados de franco del 10° avanzan por la vereda hacia el portón.',
         choices: [
           {
             id: 'trabar_puertas',
-            label: 'Trabar el portón y resistir desde el patio',
+            label: 'Trabar el portón y resistir desde el zaguán',
             summary:
-              'Cruzan mesas y tablones en el umbral del portón: los soldados deberán forzar primero la tranca mientras los desgastas con objetos (Q) desde atrás y rematas con la escoba (F) si ceden las maderas.',
-            consequenceHint: 'Barricada con resistencia en el portón · +3 objetos del patio · +1 Vitalidad',
+              'Cruzan mesas y tablones en el umbral del portón: los soldados deberán forzar primero la tranca mientras los desgastas con cascotes y palos (Q) desde atrás y rematas con la escoba (F) si ceden las maderas.',
+            consequenceHint: 'Barricada con resistencia en el portón · +3 escobas y palos del zaguán · +1 Vitalidad',
           },
           {
             id: 'salir_al_frente',
@@ -1176,7 +1182,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
     playerVariant: 'kurt_wilckens',
     isExtraAct: true,
     historicalBrief:
-      'El 27 de enero de 1923, tras conocerse en Buenos Aires la magnitud de los fusilamientos sin juicio en Santa Cruz, el militante pacifista alemán Kurt Gustav Wilckens aguarda frente al domicilio del teniente coronel Héctor Benigno Varela en Fitz Roy 2461. Sin escoltas ni fuga posible, contiene el gesto hasta que una niña queda a salvo en la vereda, ejecuta la acción y espera sin resistir al agente de la esquina.',
+      'El 27 de enero de 1923, tras conocerse en Buenos Aires los fusilamientos sin juicio en Santa Cruz, el militante anarquista alemán Kurt Gustav Wilckens se dirige hacia el domicilio del teniente coronel Héctor Benigno Varela en la calle Fitz Roy 2461, en el barrio de Palermo.',
     objectiveSummary:
       'Atraviesa las cuadras de Pacífico ocultando el paquete de las paradas policiales, espera en Fitz Roy 2461 a que la niña del barrio quede fuera de peligro y completa la acción ante Varela antes de que llegue el vigilante de la esquina.',
     palette: {
@@ -1195,7 +1201,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'wilckens',
         name: 'Kurt Gustav Wilckens',
         role: 'Obrero y militante pacifista · Buenos Aires, mañana del 27 de enero de 1923',
-        text: 'Camino temprano por las veredas de Pacífico rumbo a la calle Fitz Roy. Llevo el paquete envuelto bajo el brazo y no pienso involucrar a ningún inocente: cruzaré las paradas policiales sin llamar la atención hasta llegar frente al 2461.',
+        text: 'Desde que llegaron las noticias de Santa Cruz no puedo mirar para otro lado. Hay que evitar las paradas policiales hasta llegar a Fitz Roy 2461: Varela va a tener que responder por los fusilamientos.',
       },
     ],
     closingDialogue: [
@@ -1209,7 +1215,7 @@ export const ACTS: Record<ActId, ActDefinition> = {
         speaker: 'wilckens',
         name: 'Kurt Gustav Wilckens',
         role: 'Frente a Fitz Roy 2461',
-        text: 'No voy a huir ni a resistirme. Esperé a que la niña pasara de largo para que nadie ajeno sufriera daño. Él ordenó fusilar sin juicio a cientos de peones en la Patagonia; yo cumplí con mi conciencia y acepto lo que siga.',
+        text: 'No voy a huir ni a resistirme. «No fue venganza; la venganza es indigna de un anarquista.» Él ordenó fusilar sin juicio a cientos de peones en la Patagonia; yo cumplí con mi conciencia y acepto lo que siga.',
       },
       {
         speaker: 'narrator',

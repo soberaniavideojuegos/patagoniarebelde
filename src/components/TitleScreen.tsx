@@ -153,7 +153,7 @@ export function TitleScreen({
               muted
                 ? 'Música 8-bit silenciada, pulsa para activar'
                 : audioReady
-                  ? 'Música 8-bit: Hijos del pueblo, pulsa para silenciar'
+                  ? 'Música 8-bit: Addio a Lugano, pulsa para silenciar'
                   : 'Activar música 8-bit'
             }
             className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 min-h-[40px] text-xs font-medium text-[#f3ece2] bg-[#1e1814]/90 border rounded-md hover:border-[#e09f3e]/60 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -174,7 +174,7 @@ export function TitleScreen({
               {muted
                 ? 'Música 8-bit: Silencio'
                 : audioReady
-                  ? 'Música 8-bit: Hijos del pueblo'
+                  ? 'Música 8-bit: Addio a Lugano'
                   : 'Activar música 8-bit'}
             </span>
           </button>
@@ -322,7 +322,7 @@ export function TitleScreen({
                   className="inline-flex items-center gap-2.5 px-6 py-3 min-h-[44px] text-sm font-semibold text-[#f3ece2] bg-[#b52222] hover:bg-[#c82828] rounded-md shadow-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e09f3e]"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  <span>Iniciar Campaña</span>
+                  <span>Iniciar campaña</span>
                 </button>
                 <button
                   type="button"
@@ -330,7 +330,7 @@ export function TitleScreen({
                   className="inline-flex items-center gap-2 px-4 py-3 min-h-[44px] text-xs sm:text-sm font-semibold text-[#f3ece2] bg-[#1c1612]/95 hover:bg-[#281f19] border border-[#e09f3e]/50 hover:border-[#e09f3e] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <BookOpen className="w-4 h-4 text-[#e09f3e]" />
-                  <span>Archivo Histórico</span>
+                  <span>Archivo histórico</span>
                   <span className="font-mono text-xs tabular-nums text-[#e09f3e]">
                     {unlockedArchiveCount}/{totalArchiveCount}
                   </span>
@@ -368,11 +368,7 @@ export function TitleScreen({
                       className={`grid gap-2.5 ${
                         visibleActs.length === 1
                           ? 'grid-cols-1 sm:max-w-xs'
-                          : visibleActs.length === 2
-                            ? 'grid-cols-1 sm:grid-cols-2'
-                            : visibleActs.length === 3
-                              ? 'grid-cols-1 sm:grid-cols-3'
-                              : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
+                          : 'grid-cols-1 sm:grid-cols-2'
                       }`}
                     >
                       {visibleActs.map((id) => {
@@ -393,7 +389,7 @@ export function TitleScreen({
                                 {done ? 'Completado' : act.dateLabel.split(' ').pop()}
                               </span>
                             </div>
-                            <div className="text-sm font-semibold truncate text-[#f3ece2]">
+                            <div className="text-sm font-semibold leading-snug text-[#f3ece2]">
                               {act.title}
                             </div>
                           </button>
@@ -408,7 +404,7 @@ export function TitleScreen({
               <div className="border-t border-[#f3ece2]/12 pt-3.5 mt-4">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-xs font-semibold text-[#e09f3e]">
-                    Actos Extra
+                    Actos extra
                   </span>
                   <span className="text-[11px] text-[#9e9081]">
                     Episodios autónomos de la memoria obrera
@@ -454,7 +450,7 @@ export function TitleScreen({
               <div className="flex items-center justify-between border-b border-[#f3ece2]/12 pb-3 mb-3.5">
                 <div>
                   <h2 className="font-display text-lg font-bold text-[#f3ece2]">
-                    Insignias de la Crónica
+                    Insignias de la crónica
                   </h2>
                   <p className="text-[11px] text-[#cbbda9]">
                     Hazañas al completar actos bajo condiciones especiales
@@ -509,7 +505,7 @@ export function TitleScreen({
         {/* Single Flat Control-Hint Line + Discreet Copyleft & Collection Seal */}
         <footer className="px-5 sm:px-10 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-4 sm:pb-5 flex items-center justify-between gap-4 text-xs text-[#cbbda9]/85">
           <span className="hidden sm:inline truncate">
-            Flechas / WASD Mover · Shift Caminar/Correr · Espacio Saltar · S Agacharse · C / Ctrl Esquivar · Q / Clic Adoquín · F Golpe · E Interactuar · Esc Pausa
+            Flechas / WASD Mover · Shift Caminar/Correr · Espacio Saltar · S Agacharse · C / Ctrl Esquivar · Q / Clic Arrojar · F Golpe · E Interactuar · Esc Pausa
           </span>
           <span className="sm:hidden text-[11px] truncate">
             Controles táctiles adaptados en partida

@@ -200,9 +200,9 @@ export function GameOverModal({
         : actId === 4
           ? 'Cercado en el paso a Chile'
           : actId === 3
-            ? 'Interceptado en el penal austral'
+            ? 'Derribado en Tehuelches y Jaramillo'
             : actId === 2
-              ? 'Cercado en Recoleta'
+              ? 'Cercado en la estepa austral'
               : 'Derribado en la represión';
 
   return (

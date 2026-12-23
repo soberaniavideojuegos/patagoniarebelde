@@ -2301,7 +2301,7 @@ export class GameEngine {
         this.px + PLAYER_W / 2,
         this.py - 10,
         this.act.id === 5
-          ? 'Sin objetos (recoge del patio o la calle)'
+          ? 'Sin cascotes ni palos (recoge del zaguán o la calle)'
           : this.act.id === 3 || this.act.id === 4
             ? 'Sin piedras (recoge del suelo)'
             : 'Sin adoquines (recoge del suelo)',
@@ -5888,12 +5888,11 @@ export class GameEngine {
         this.clearHeldInputs();
         let lines = dt.lines;
         if (this.act.id === 3 && dt.id === 'dt3_tehuelches') {
-          const shots = this.difficulty.id === 'easy' ? 4 : 3;
           lines = dt.lines.map((line, idx) =>
             idx === 0
               ? {
                   ...line,
-                  text: `¡No es la policía, Font! Es el 10° de Caballería del Ejército, y bajaron una ametralladora en las vías. Tomá este revólver: tiene apenas ${shots} balas; cuando se acaben, volvemos a tirar piedras.`,
+                  text: '¡No es la policía, Font! Es el 10° de Caballería del Ejército, y bajaron una ametralladora en las vías. Tomá este revólver: tiene apenas unas pocas balas; cuando se acaben, volvemos a tirar piedras.',
                 }
               : line
           );
@@ -6135,13 +6134,13 @@ export class GameEngine {
       this.act5WaveDelayTimer = 0.65;
       this.spawnSparkles(2096, 566, '#e09f3e');
       this.chosenDilemmaOutcome =
-        'Trabaron el portón con mesas y tablones para desgastar desde el patio a los soldados del 10° antes de que cedieran las maderas.';
+        'Trabaron el portón con mesas y tablones para desgastar desde el zaguán a los soldados del 10° antes de que cedieran las maderas.';
       chiptune.playSfx('pickup_medkit');
       this.addCallout(
         this.px + PLAYER_W / 2,
         this.py - 24,
         gained > 0
-          ? `Portón trabado · +${gained} objetos · +1 Vitalidad`
+          ? `Portón trabado · +${gained} cascotes y palos · +1 Vitalidad`
           : 'Portón trabado · +1 Vitalidad · ¡Tanda 1/3!',
         '#78b889',
         2.3
@@ -6521,7 +6520,7 @@ export class GameEngine {
           item.x + item.w / 2,
           item.y - 14,
           this.act.id === 5
-            ? 'Objetos al máximo'
+            ? 'Cascotes y palos al máximo'
             : this.act.id === 3 || this.act.id === 4
               ? 'Piedras al máximo'
               : 'Adoquines al máximo',
@@ -6537,7 +6536,7 @@ export class GameEngine {
         item.x + item.w / 2,
         item.y - 14,
         this.act.id === 5
-          ? `+${gained} objetos`
+          ? `+${gained} cascotes y palos`
           : this.act.id === 3 || this.act.id === 4
             ? `+${gained} piedras`
             : `+${gained} adoquines`,
@@ -6660,7 +6659,7 @@ export class GameEngine {
             speaker: 'simon',
             name: 'Antonio Soto',
             role: 'Cruce de la Estepa · Octubre de 1921',
-            text: 'Lo rasgaron y pegaron encima sus listas negras con los nombres de nuestros delegados. Nos empujaron a esta segunda huelga general en toda la meseta.',
+            text: 'Lo rasgaron y pegaron encima sus listas negras con los nombres de nuestros delegados. Nos empujaron a esta segunda huelga general en toda Santa Cruz.',
           },
         ]);
       } else if (item.id === 'hist4_bando') {
@@ -6717,7 +6716,7 @@ export class GameEngine {
             speaker: 'simon',
             name: 'Antonio Soto',
             role: 'Estancia La Anita',
-            text: 'Quedate cubierto entre estas rocas hasta que se aleje la patrulla. Voy hacia el corral exterior; si consigo salir del cerco, no van a poder tapar lo que hicieron en La Anita.',
+            text: 'Quédate cubierto entre estas rocas hasta que se aleje la patrulla. Voy hacia el corral exterior; si consigo salir del cerco, no van a poder tapar lo que hicieron en La Anita.',
           },
         ]);
       } else {
@@ -6883,7 +6882,7 @@ export class GameEngine {
       this.addCallout(
         item.x + item.w / 2,
         item.y - 24,
-        '¡Columna reunida rumbo a Jaramillo!',
+        '¡Columna reunida para coordinar con el norte!',
         '#78b889'
       );
     }
@@ -7683,7 +7682,7 @@ export class GameEngine {
         objectiveText = `Estancias adheridas y vales firmados: ${signed}/3 · Recorre la estepa [E]`;
       } else {
         objectiveText =
-          'Estancias adheridas y vales firmados: 3/3 · Reúne la columna rumbo a Estación Jaramillo [E]';
+          'Estancias adheridas y vales firmados: 3/3 · Reúne la columna para coordinar con el norte [E]';
       }
     } else if (this.act.id === 3) {
       if (this.px < 2500) {
@@ -7718,7 +7717,7 @@ export class GameEngine {
         if (this.px < 1340) {
           objectiveText = 'Puerto San Julián · Llega con sigilo al zaguán de La Catalana';
         } else {
-          objectiveText = 'Patio de La Catalana · Acércate a Paulina Rovira en el zaguán';
+          objectiveText = 'Entrada de La Catalana · Acércate a Paulina Rovira en el zaguán';
         }
       } else if (this.act5Wave >= 1 && this.act5Wave <= 3) {
         const barMax = this.getAct5BarricadeMaxHp();
@@ -12467,7 +12466,7 @@ export class GameEngine {
           inter.id === 'estancia_1'
             ? 'ESTANCIA BELLA VISTA'
             : inter.id === 'estancia_2'
-              ? 'ESTANCIA LA FLOR'
+              ? 'ESTANCIA EL CÓNDOR'
               : 'ESTANCIA EL TERO';
 
         const shedW = 248;

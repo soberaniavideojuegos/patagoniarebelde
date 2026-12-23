@@ -323,7 +323,7 @@ export default function App() {
       if (stats.actId === 1 && stats.rescuedCount >= 3 && stats.ralliedCount >= 8) {
         earnedNow.push('solidaridad_fora');
       }
-      if (stats.actId === 2 && !stats.wasDetected) {
+      if (stats.actId === 2 && stats.checkpointsUsed === 0) {
         earnedNow.push('justicia_recoleta');
       }
       if (stats.actId === 3) {

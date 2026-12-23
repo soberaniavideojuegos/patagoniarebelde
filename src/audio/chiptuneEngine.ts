@@ -56,19 +56,26 @@ interface NoteStep {
 const N = {
   E2: 40,
   F2: 41,
+  Fs2: 42,
   G2: 43,
   Gs2: 44,
   A2: 45,
+  As2: 46,
   B2: 47,
   C3: 48,
+  Cs3: 49,
   D3: 50,
+  Ds3: 51,
   E3: 52,
   F3: 53,
+  Fs3: 54,
   G3: 55,
   Gs3: 56,
   A3: 57,
+  As3: 58,
   B3: 59,
   C4: 60,
+  Cs4: 61,
   D4: 62,
   Ds4: 63,
   E4: 64,
@@ -77,6 +84,7 @@ const N = {
   G4: 67,
   Gs4: 68,
   A4: 69,
+  As4: 70,
   B4: 71,
   C5: 72,
   Cs5: 73,
@@ -88,6 +96,7 @@ const N = {
   G5: 79,
   Gs5: 80,
   A5: 81,
+  As5: 82,
   B5: 83,
 };
 
@@ -119,263 +128,387 @@ function buildBar(events: Record<number, StepSpec>, length = 16): NoteStep[] {
   return bar;
 }
 
-// Arreglo fiel en 8 bits de "Hijos del pueblo" (400 pasos de semicorchea = 25 compases de 4/4, compás de marcha en Do mayor)
-const HIJOS_DEL_PUEBLO_PATTERN: NoteStep[] = [
-  // Intro (8 pasos = 2 tiempos): redoble + anacrusa "Hi-jos del"
+// Arreglo fiel en 8 bits de «Addio a Lugano» (Pietro Gori, 1895)
+// Compás de vals/barcarola 3/4 (12 pasos de semicorchea por compás × 36 compases = 432 pasos) en La mayor
+const ADDIO_A_LUGANO_PATTERN: NoteStep[] = [
+  // ── Intro I (guitarra solista): compases 1–4 ─────────────────────────────
+  // Compás 1 (A): E5 sostenido + mordente F#5–G#5–F#5
   ...buildBar(
     {
-      0: { drum: 'kick' },
-      2: { drum: 'snare' },
-      3: { drum: 'snare' },
-      4: { lead: N.G4, leadDur: 2, bass: N.G3, bassDur: 4, drum: 'kick' },
-      6: { lead: N.C5, leadDur: 1, drum: 'hat' },
-      7: { lead: N.D5, leadDur: 1, drum: 'snare' },
+      0: { lead: N.E5, leadDur: 6, bass: N.A2, bassDur: 4 },
+      4: { bass: N.E3, bassDur: 4 },
+      6: { lead: N.Fs5, leadDur: 2 },
+      8: { lead: N.Gs5, leadDur: 2, bass: N.E3, bassDur: 4 },
+      10: { lead: N.Fs5, leadDur: 2 },
     },
-    8
+    12
   ),
 
-  // Compás 1: "pue-blo, te o-pri-men ca-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.C3, drum: 'kick' },
-    4: { lead: N.E5, leadDur: 2, bass: N.G3, drum: 'snare' },
-    6: { lead: N.E5, leadDur: 2, drum: 'hat' },
-    8: { lead: N.E5, leadDur: 2, bass: N.C3, drum: 'kick' },
-    10: { lead: N.E5, leadDur: 2, drum: 'hat' },
-    12: { lead: N.F5, leadDur: 4, harmony: N.D5, bass: N.F3, drum: 'snare' },
-  }),
-
-  // Compás 2: "-de-nas, y e-sa in-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.G3, drum: 'kick' },
-    4: { lead: N.D5, leadDur: 7, harmony: N.B4, bass: N.D3, drum: 'snare' },
-    8: { bass: N.G2, drum: 'kick' },
-    12: { lead: N.A4, leadDur: 2, bass: N.G3, drum: 'snare' },
-    14: { lead: N.B4, leadDur: 1, drum: 'hat' },
-    15: { lead: N.C5, leadDur: 1, drum: 'snare' },
-  }),
-
-  // Compás 3: "-jus-ti-cia no pue-"
-  ...buildBar({
-    0: { lead: N.D5, leadDur: 4, harmony: N.B4, bass: N.G3, drum: 'kick' },
-    4: { lead: N.D5, leadDur: 2, bass: N.D3, drum: 'snare' },
-    6: { lead: N.D5, leadDur: 2, drum: 'hat' },
-    8: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.B2, drum: 'kick' },
-    12: { lead: N.D5, leadDur: 4, harmony: N.B4, bass: N.G2, drum: 'snare' },
-  }),
-
-  // Compás 4: "-de se-guir! Si tu ex-is-"
-  ...buildBar({
-    0: { lead: N.C5, leadDur: 7, harmony: N.E4, bass: N.C3, drum: 'kick' },
-    4: { bass: N.G3, drum: 'snare' },
-    8: { lead: N.E5, leadDur: 2, bass: N.C3, drum: 'kick' },
-    10: { lead: N.C5, leadDur: 2, drum: 'hat' },
-    12: { lead: N.G4, leadDur: 2, bass: N.G2, drum: 'snare' },
-    14: { lead: N.C5, leadDur: 1, drum: 'hat' },
-    15: { lead: N.D5, leadDur: 1, drum: 'snare' },
-  }),
-
-  // Compás 5: "-ten-cia es un mun-do de pe-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.C3, drum: 'kick' },
-    4: { lead: N.E5, leadDur: 2, bass: N.G3, drum: 'snare' },
-    6: { lead: N.E5, leadDur: 2, drum: 'hat' },
-    8: { lead: N.E5, leadDur: 2, bass: N.E3, drum: 'kick' },
-    10: { lead: N.E5, leadDur: 2, drum: 'hat' },
-    12: { lead: N.F5, leadDur: 4, harmony: N.A4, bass: N.A2, drum: 'snare' },
-  }),
-
-  // Compás 6: "-nas, an-tes que es-cla-vo"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 2, bass: N.D3, drum: 'kick' },
-    2: { lead: N.D5, leadDur: 4, harmony: N.A4, drum: 'hat' },
-    4: { bass: N.A2, drum: 'snare' },
-    6: { lead: N.A4, leadDur: 2, drum: 'hat' },
-    8: { lead: N.A5, leadDur: 8, harmony: N.A4, bass: N.A2, drum: 'kick' },
-    12: { bass: N.E3, drum: 'snare' },
-  }),
-
-  // Compás 7: "pre-fie-re mo-"
-  ...buildBar({
-    0: { lead: N.D5, leadDur: 2, bass: N.D3, drum: 'kick' },
-    2: { lead: N.Cs5, leadDur: 2, drum: 'hat' },
-    4: { lead: N.C5, leadDur: 2, bass: N.G3, drum: 'snare' },
-    6: { lead: N.B4, leadDur: 4, drum: 'hat' },
-    8: { bass: N.G2, drum: 'kick' },
-    10: { lead: N.G4, leadDur: 4, harmony: N.B4, drum: 'hat' },
-    12: { bass: N.B2, drum: 'snare' },
-    14: { lead: N.D5, leadDur: 2, drum: 'hat' },
-  }),
-
-  // Compás 8: "-rir! E-sos bur-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 2, bass: N.C3, drum: 'kick' },
-    2: { lead: N.C5, leadDur: 8, harmony: N.E4, drum: 'hat' },
-    4: { bass: N.G3, drum: 'snare' },
-    8: { bass: N.C3, drum: 'kick' },
-    12: { lead: N.A4, leadDur: 2, bass: N.A2, drum: 'snare' },
-    14: { lead: N.C5, leadDur: 1, drum: 'hat' },
-    15: { lead: N.D5, leadDur: 1, drum: 'snare' },
-  }),
-
-  // Compás 9: "-gue-ses a-saz e-go-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.A2, drum: 'kick' },
-    4: { lead: N.A5, leadDur: 8, harmony: N.C5, bass: N.E3, drum: 'snare' },
-    8: { bass: N.A2, drum: 'kick' },
-    12: { lead: N.G5, leadDur: 2, harmony: N.B4, bass: N.C3, drum: 'snare' },
-    14: { lead: N.F5, leadDur: 2, harmony: N.A4, drum: 'hat' },
-  }),
-
-  // Compás 10: "-ís-tas, que a-sí des-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 2, bass: N.D3, drum: 'kick' },
-    2: { lead: N.F5, leadDur: 2, drum: 'hat' },
-    4: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.A2, drum: 'snare' },
-    8: { lead: N.C5, leadDur: 2, bass: N.D3, drum: 'kick' },
-    10: { lead: N.F5, leadDur: 2, drum: 'hat' },
-    12: { lead: N.E5, leadDur: 2, bass: N.A2, drum: 'snare' },
-    14: { lead: N.C5, leadDur: 2, drum: 'hat' },
-  }),
-
-  // Compás 11: "-pre-cian la Hu-ma-ni-"
-  ...buildBar({
-    0: { lead: N.D5, leadDur: 2, bass: N.B2, drum: 'kick' },
-    2: { lead: N.E5, leadDur: 2, drum: 'hat' },
-    4: { lead: N.D5, leadDur: 4, harmony: N.Gs4, bass: N.E3, drum: 'snare' },
-    8: { lead: N.D5, leadDur: 6, harmony: N.F4, bass: N.B2, drum: 'kick' },
-    12: { bass: N.E2, drum: 'snare' },
-    14: { lead: N.B4, leadDur: 2, harmony: N.Gs4, drum: 'hat' },
-  }),
-
-  // Compás 12: "-dad! Se-rán ba-"
-  ...buildBar({
-    0: { lead: N.C5, leadDur: 9, harmony: N.E4, bass: N.A2, drum: 'kick' },
-    4: { bass: N.E3, drum: 'snare' },
-    8: { bass: N.A2, drum: 'kick' },
-    10: { lead: N.A4, leadDur: 2, drum: 'hat' },
-    12: { lead: N.D5, leadDur: 2, bass: N.E3, drum: 'snare' },
-    14: { lead: N.E5, leadDur: 2, drum: 'hat' },
-  }),
-
-  // Compás 13: "-rri-dos por los a-"
-  ...buildBar({
-    0: { lead: N.A5, leadDur: 8, harmony: N.C5, bass: N.A2, drum: 'kick' },
-    4: { bass: N.E3, drum: 'snare' },
-    8: { lead: N.G5, leadDur: 4, harmony: N.C5, bass: N.C3, drum: 'kick' },
-    12: { lead: N.F5, leadDur: 4, harmony: N.A4, bass: N.D3, drum: 'snare' },
-  }),
-
-  // Compás 14: "-nar-quis-tas, al fuer-te"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 2, bass: N.A2, drum: 'kick' },
-    2: { lead: N.F5, leadDur: 2, drum: 'hat' },
-    4: { lead: N.E5, leadDur: 6, harmony: N.C5, bass: N.E3, drum: 'snare' },
-    8: { bass: N.B2, drum: 'kick' },
-    10: { lead: N.Ds5, leadDur: 2, drum: 'hat' },
-    12: { lead: N.E5, leadDur: 2, bass: N.B2, drum: 'snare' },
-    14: { lead: N.Fs5, leadDur: 2, drum: 'hat' },
-  }),
-
-  // Compás 15: "gri-to de li-"
-  ...buildBar({
-    0: { lead: N.G5, leadDur: 2, harmony: N.B4, bass: N.E3, drum: 'kick' },
-    2: { lead: N.A5, leadDur: 2, harmony: N.C5, drum: 'hat' },
-    4: { lead: N.B5, leadDur: 8, harmony: N.E5, bass: N.B2, drum: 'snare' },
-    8: { bass: N.E3, drum: 'kick' },
-    12: { lead: N.A5, leadDur: 2, harmony: N.Ds5, bass: N.B2, drum: 'snare' },
-    14: { lead: N.G5, leadDur: 2, harmony: N.B4, drum: 'hat' },
-  }),
-
-  // Compás 16: "-ber-tad! Ro-jo pen-"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 9, harmony: N.B4, bass: N.E3, drum: 'kick' },
-    4: { bass: N.B2, drum: 'snare' },
-    8: { bass: N.E2, drum: 'kick' },
-    12: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.E3, drum: 'snare' },
-  }),
-
-  // Compás 17 (Estribillo): "-dón! no"
-  ...buildBar({
-    0: { lead: N.A5, leadDur: 6, harmony: N.C5, bass: N.A2, drum: 'kick' },
-    4: { bass: N.E3, drum: 'snare' },
-    6: { lead: N.G5, leadDur: 7, harmony: N.C5, drum: 'hat' },
-    8: { bass: N.C3, drum: 'kick' },
-    12: { bass: N.G3, drum: 'snare' },
-    14: { lead: N.C5, leadDur: 2, drum: 'hat' },
-  }),
-
-  // Compás 18: "más su-frir, la ex-"
-  ...buildBar({
-    0: { lead: N.F5, leadDur: 4, harmony: N.A4, bass: N.F3, drum: 'kick' },
-    4: { lead: N.E5, leadDur: 8, harmony: N.C5, bass: N.C3, drum: 'snare' },
-    8: { bass: N.G3, drum: 'kick' },
-    12: { lead: N.G4, leadDur: 4, bass: N.G2, drum: 'snare' },
-  }),
-
-  // Compás 19: "-plo-ta-ción ha de"
-  ...buildBar({
-    0: { lead: N.D5, leadDur: 4, harmony: N.B4, bass: N.G3, drum: 'kick' },
-    4: { lead: N.C5, leadDur: 6, harmony: N.E4, bass: N.C3, drum: 'snare' },
-    8: { bass: N.G3, drum: 'kick' },
-    10: { lead: N.D5, leadDur: 2, drum: 'hat' },
-    12: { lead: N.E5, leadDur: 4, bass: N.E3, drum: 'snare' },
-  }),
-
-  // Compás 20: "su-cum-bir!"
-  ...buildBar({
-    0: { lead: N.A5, leadDur: 6, harmony: N.C5, bass: N.A2, drum: 'kick' },
-    4: { bass: N.E3, drum: 'snare' },
-    6: { lead: N.G5, leadDur: 4, harmony: N.B4, drum: 'hat' },
-    8: { bass: N.G2, drum: 'kick' },
-    10: { lead: N.D5, leadDur: 6, harmony: N.F4, drum: 'hat' },
-    12: { bass: N.D3, drum: 'snare' },
-  }),
-
-  // Compás 21: "Le-ván-ta-te, pue-blo le-al!"
-  ...buildBar({
-    0: { lead: N.B4, leadDur: 2, bass: N.G2, drum: 'kick' },
-    2: { lead: N.F5, leadDur: 4, harmony: N.D5, drum: 'hat' },
-    4: { bass: N.D3, drum: 'snare' },
-    6: { lead: N.B4, leadDur: 2, harmony: N.Gs4, drum: 'hat' },
-    8: { lead: N.A5, leadDur: 8, harmony: N.C5, bass: N.A2, drum: 'kick' },
-    12: { bass: N.E3, drum: 'snare' },
-  }),
-
-  // Compás 22: "al gri-to de Re-"
-  ...buildBar({
-    0: { lead: N.D5, leadDur: 4, harmony: N.A4, bass: N.D3, drum: 'kick' },
-    4: { lead: N.G5, leadDur: 2, bass: N.G3, drum: 'snare' },
-    6: { lead: N.F5, leadDur: 6, harmony: N.A4, drum: 'hat' },
-    8: { bass: N.D3, drum: 'kick' },
-    12: { lead: N.B4, leadDur: 4, harmony: N.F4, bass: N.G2, drum: 'snare' },
-  }),
-
-  // Compás 23: "-vo-lu-ción"
-  ...buildBar({
-    0: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.C3, drum: 'kick' },
-    4: { lead: N.D5, leadDur: 2, bass: N.G3, drum: 'snare' },
-    6: { lead: N.Cs5, leadDur: 2, drum: 'hat' },
-    8: { lead: N.C5, leadDur: 2, bass: N.A2, drum: 'kick' },
-    10: { lead: N.B4, leadDur: 2, drum: 'hat' },
-    12: { lead: N.A4, leadDur: 4, harmony: N.F4, bass: N.F3, drum: 'snare' },
-  }),
-
-  // Compás 24: "So-cial!"
-  ...buildBar({
-    0: { lead: N.Gs4, leadDur: 2, bass: N.E3, drum: 'kick' },
-    2: { lead: N.A4, leadDur: 2, drum: 'hat' },
-    4: { lead: N.G4, leadDur: 8, harmony: N.D5, bass: N.G3, drum: 'snare' },
-    8: { bass: N.G2, drum: 'kick' },
-    12: { lead: N.E5, leadDur: 4, harmony: N.C5, bass: N.G3, drum: 'snare' },
-  }),
-
-  // Coda (8 pasos = 2 tiempos): resolución en Do y pausa para reenganchar con el redoble inicial
+  // Compás 2 (E7): E5 → D5
   ...buildBar(
     {
-      0: { lead: N.C5, leadDur: 6, harmony: N.E4, bass: N.C3, bassDur: 6, drum: 'kick' },
-      4: { drum: 'snare' },
+      0: { lead: N.E5, leadDur: 4, harmony: N.B4, bass: N.E2, bassDur: 4 },
+      4: { lead: N.D5, leadDur: 8, harmony: N.Gs4, bass: N.B2, bassDur: 4 },
+      8: { bass: N.Gs2, bassDur: 4 },
     },
-    8
+    12
+  ),
+
+  // Compás 3 (E7): B4 → C#5 → D5
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E2, bassDur: 4 },
+      4: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.B2, bassDur: 4 },
+      8: { lead: N.D5, leadDur: 4, harmony: N.B4, bass: N.D3, bassDur: 4 },
+    },
+    12
+  ),
+
+  // Compás 4 (E7): E5 → D5 → B4
+  ...buildBar(
+    {
+      0: { lead: N.E5, leadDur: 4, harmony: N.B4, bass: N.E2, bassDur: 4 },
+      4: { lead: N.D5, leadDur: 4, harmony: N.Gs4, bass: N.Gs2, bassDur: 4 },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.B2, bassDur: 4 },
+    },
+    12
+  ),
+
+  // ── Intro II (acompañamiento de vals en A–A/C#–A–E7): compases 5–8 ───────
+  // Compás 5 (A)
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 8, harmony: N.Cs4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 6 (A/C#)
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 8, harmony: N.E4, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { harmony: N.Cs4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 7 (A)
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 8, harmony: N.Cs4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 8 (E7 → anacrusa "Ad-")
+  ...buildBar(
+    {
+      0: { lead: N.E5, leadDur: 4, harmony: N.B4, bass: N.E2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.B2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Gs4, leadDur: 2, harmony: N.E4, bass: N.Gs2, bassDur: 4, drum: 'hat' },
+      10: { lead: N.A4, leadDur: 2, harmony: N.E4 },
+    },
+    12
+  ),
+
+  // ── Estrofa 1 · "Addio Lugano bella / o dolce terra pia" (compases 9–14) ─
+  // Compás 9 (A): "-dio Lu-"
+  ...buildBar(
+    {
+      0: { lead: N.E5, leadDur: 8, harmony: N.Cs5, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.E5, leadDur: 4, harmony: N.Cs5, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 10 (A/C#): "-ga-no"
+  ...buildBar(
+    {
+      0: { lead: N.Fs5, leadDur: 6, harmony: N.Cs5, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      6: { lead: N.Fs5, leadDur: 2, harmony: N.D5 },
+      8: { lead: N.E5, leadDur: 4, harmony: N.Cs5, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 11 (A): "bel-la"
+  ...buildBar(
+    {
+      0: { lead: N.Cs5, leadDur: 8, harmony: N.A4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 12 (A/C#): "o dol-ce"
+  ...buildBar(
+    {
+      0: { lead: N.E5, leadDur: 6, harmony: N.Cs5, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      6: { lead: N.E5, leadDur: 2, harmony: N.Cs5 },
+      8: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 13 (A): "ter-ra"
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.Fs4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.E5, leadDur: 4, harmony: N.Cs5, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 14 (A → E7): "pi-a" (preparando "scac-")
+  ...buildBar(
+    {
+      0: { lead: N.Gs4, leadDur: 4, harmony: N.E4, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.A2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Gs4, leadDur: 2, harmony: N.E4, bass: N.Gs2, bassDur: 4, drum: 'hat' },
+      10: { lead: N.B4, leadDur: 2, harmony: N.Fs4 },
+    },
+    12
+  ),
+
+  // ── Estrofa 1 · "scacciati senza colpa" (compases 15–18, Bm → E7) ────────
+  // Compás 15 (Bm): "scac-cia-ti"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Fs4, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.B4, leadDur: 4, harmony: N.D4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Fs5, leadDur: 4, harmony: N.B4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 16 (Bm): "sen-za"
+  ...buildBar(
+    {
+      0: { lead: N.Fs5, leadDur: 6, harmony: N.D5, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.Fs3, bassDur: 4, drum: 'hat' },
+      6: { lead: N.D5, leadDur: 2, harmony: N.B4 },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Fs4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 17 (Bm): "col-"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Fs4, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Fs5, leadDur: 4, harmony: N.D5, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 18 (E7): "-pa"
+  ...buildBar(
+    {
+      0: { lead: N.Gs5, leadDur: 6, harmony: N.B4, bass: N.E2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.B2, bassDur: 4, drum: 'hat' },
+      6: { lead: N.Fs5, leadDur: 2, harmony: N.D5 },
+      8: { lead: N.Gs5, leadDur: 4, harmony: N.E5, bass: N.Gs2, bassDur: 4, drum: 'snare' },
+    },
+    12
+  ),
+
+  // ── Estrofa 1 · "gli anarchici van via" (compases 19–22, E7) ──────────────
+  // Compás 19 (E7): "gli a-nar-chi-"
+  ...buildBar(
+    {
+      0: { lead: N.Gs5, leadDur: 6, harmony: N.E5, bass: N.E3, bassDur: 4, drum: 'kick' },
+      4: { bass: N.B2, bassDur: 4, drum: 'hat' },
+      6: { lead: N.Gs5, leadDur: 2, harmony: N.D5 },
+      8: { lead: N.E5, leadDur: 4, harmony: N.B4, bass: N.B2, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 20 (E7): "-ci van"
+  ...buildBar(
+    {
+      0: { lead: N.D5, leadDur: 4, harmony: N.Gs4, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 21 (E7): "vi-"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.Fs4, bass: N.B2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Gs4, leadDur: 4, harmony: N.E4, bass: N.B2, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 22 (E7 → A): "-a!" (pickup "e par-")
+  ...buildBar(
+    {
+      0: { lead: N.Gs4, leadDur: 4, harmony: N.E4, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.Gs2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Gs4, leadDur: 2, harmony: N.E4, bass: N.E2, bassDur: 4, drum: 'snare' },
+      10: { lead: N.A4, leadDur: 2, harmony: N.Cs4 },
+    },
+    12
+  ),
+
+  // ── Estribillo 1 · "e partono cantando / con la speranza in cor" (23–28) ─
+  // Compás 23 (A): "e par-to-no"
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 4, harmony: N.Cs4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.E5, leadDur: 4, harmony: N.Cs5, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 24 (A/C#): "can-tan-"
+  ...buildBar(
+    {
+      0: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.A4, leadDur: 4, harmony: N.Fs4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 25 (A): "-do"
+  ...buildBar(
+    {
+      0: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 26 (Bm): "con la spe-"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Fs4, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.D5, leadDur: 4, harmony: N.A4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Fs5, leadDur: 4, harmony: N.B4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 27 (E7): "-ran-za in"
+  ...buildBar(
+    {
+      0: { lead: N.E5, leadDur: 4, harmony: N.B4, bass: N.E3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.B2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.B2, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 28 (E7 → A): "cor"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.Fs4, bass: N.Gs2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Gs4, leadDur: 4, harmony: N.E4, bass: N.E2, bassDur: 4, drum: 'snare' },
+    },
+    12
+  ),
+
+  // ── Estribillo 2 · repetición (compases 29–34) ───────────────────────────
+  // Compás 29 (A): "e par-to-no"
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 4, harmony: N.Cs4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.Gs4, leadDur: 2, harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      6: { lead: N.A4, leadDur: 2, harmony: N.E4 },
+      8: { lead: N.E5, leadDur: 4, harmony: N.Cs5, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 30 (A/C#): "can-tan-"
+  ...buildBar(
+    {
+      0: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.A4, leadDur: 4, harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 31 (A): "-do"
+  ...buildBar(
+    {
+      0: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.D5, leadDur: 4, harmony: N.B4, bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 32 (Bm): "con la spe-"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Fs4, bass: N.B2, bassDur: 4, drum: 'kick' },
+      4: { lead: N.D5, leadDur: 4, harmony: N.A4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+      8: { lead: N.Fs5, leadDur: 4, harmony: N.B4, bass: N.Fs3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 33 (E7): "-ran-za in"
+  ...buildBar(
+    {
+      0: { lead: N.E5, leadDur: 4, harmony: N.B4, bass: N.E3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.D5, leadDur: 4, harmony: N.Gs4, bass: N.B2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.B2, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 34 (E7): "cor!"
+  ...buildBar(
+    {
+      0: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E3, bassDur: 4, drum: 'kick' },
+      4: { lead: N.Cs5, leadDur: 4, harmony: N.A4, bass: N.Gs2, bassDur: 4, drum: 'hat' },
+      8: { lead: N.B4, leadDur: 4, harmony: N.Gs4, bass: N.E2, bassDur: 4, drum: 'snare' },
+    },
+    12
+  ),
+
+  // ── Resolución y enlace limpio al compás 1 (compases 35–36) ──────────────
+  // Compás 35 (A): reposo en tónica
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 10, harmony: N.Cs4, bass: N.A2, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      8: { harmony: N.E4, bass: N.E3, bassDur: 4, drum: 'hat' },
+    },
+    12
+  ),
+
+  // Compás 36 (A/C#): retorno de guitarra en vals para enlazar sin salto con el Compás 1
+  ...buildBar(
+    {
+      0: { lead: N.A4, leadDur: 6, harmony: N.E4, bass: N.Cs3, bassDur: 4, drum: 'kick' },
+      4: { bass: N.E3, bassDur: 4, drum: 'hat' },
+      6: { lead: N.Cs5, leadDur: 6, harmony: N.A4 },
+      8: { bass: N.E2, bassDur: 4, drum: 'hat' },
+    },
+    12
   ),
 ];
 
@@ -528,11 +661,19 @@ class ChiptuneEngine {
   }
 
   public setMood(mood: MusicMood): void {
-    this.mood = mood;
+    if (this.mood !== mood) {
+      this.mood = mood;
+      this.stepIndex = 0;
+    }
   }
 
   public startMusic(mood?: MusicMood): void {
-    if (mood) this.mood = mood;
+    if (mood && this.mood !== mood) {
+      this.mood = mood;
+      this.stepIndex = 0;
+    } else if (mood) {
+      this.mood = mood;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
     if (this.playing) {
@@ -555,26 +696,27 @@ class ChiptuneEngine {
   }
 
   private getStepDuration(): number {
+    // 12 pasos = 1 compás de 3/4 (~1.01 s en el original a ~178 negras/min = 59 compases/min)
     const bpm =
-      this.mood === 'VICTORY'
-        ? 132
-        : this.mood === 'ACT_4'
-          ? 128
+      this.mood === 'ACT_4'
+        ? 174
+        : this.mood === 'VICTORY'
+          ? 172
           : this.mood === 'ACT_1'
-            ? 126
+            ? 168
             : this.mood === 'TITLE'
-              ? 120
+              ? 158
               : this.mood === 'ACT_2'
-                ? 106
-                : 96;
+                ? 156
+                : 142;
     return 60 / bpm / 4;
   }
 
   private getTranspose(): number {
-    if (this.mood === 'ACT_2') return -2;
-    if (this.mood === 'ACT_3') return -5;
-    if (this.mood === 'ACT_4') return 1;
-    return 0;
+    if (this.mood === 'ACT_2') return -2; // Sol mayor
+    if (this.mood === 'ACT_3') return -4; // Fa mayor (solemne, invernal)
+    if (this.mood === 'ACT_4' || this.mood === 'VICTORY') return 2; // Si mayor (eco de la modulación original)
+    return 0; // La mayor (tonalidad original del registro)
   }
 
   private scheduler(): void {
@@ -587,39 +729,51 @@ class ChiptuneEngine {
       this.nextStepTime = this.ctx.currentTime + 0.05;
     }
     const lookahead = 0.14;
+    const len = ADDIO_A_LUGANO_PATTERN.length;
     while (this.nextStepTime < this.ctx.currentTime + lookahead) {
-      this.scheduleStep(this.stepIndex, this.nextStepTime);
+      this.scheduleStep(this.stepIndex % len, this.nextStepTime);
       this.nextStepTime += this.getStepDuration();
-      this.stepIndex = (this.stepIndex + 1) % HIJOS_DEL_PUEBLO_PATTERN.length;
+      this.stepIndex = (this.stepIndex + 1) % len;
     }
   }
 
   private scheduleStep(idx: number, time: number): void {
     if (!this.ctx || !this.musicGain || this.muted || this.musicMuted) return;
-    const step = HIJOS_DEL_PUEBLO_PATTERN[idx];
+    const step = ADDIO_A_LUGANO_PATTERN[idx % ADDIO_A_LUGANO_PATTERN.length];
     const dur = this.getStepDuration();
     const transpose = this.getTranspose();
 
-    // Pulse Lead (8-bit square/triangle background melody)
+    // Pulse Lead (8-bit warm triangle/filtered square melody)
     if (step.lead !== null) {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       const filter = this.ctx.createBiquadFilter();
-      osc.type = this.mood === 'ACT_2' ? 'triangle' : 'square';
+      const softMood = this.mood === 'TITLE' || this.mood === 'ACT_2' || this.mood === 'ACT_3';
+      osc.type = softMood ? 'triangle' : 'square';
       const note = step.lead + transpose;
       osc.frequency.setValueAtTime(midiToFreq(note), time);
 
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(this.mood === 'ACT_3' ? 1350 : 2050, time);
+      filter.frequency.setValueAtTime(
+        this.mood === 'ACT_3' ? 1250 : this.mood === 'TITLE' ? 1900 : this.mood === 'ACT_2' ? 1600 : 1700,
+        time
+      );
 
-      const baseVol = this.mood === 'ACT_2' ? 0.115 : this.mood === 'ACT_3' ? 0.09 : 0.125;
-      const registerTrim = note >= 79 ? 0.78 : 1.0;
+      const baseVol =
+        this.mood === 'ACT_3'
+          ? 0.095
+          : this.mood === 'TITLE'
+            ? 0.125
+            : this.mood === 'ACT_2'
+              ? 0.12
+              : 0.105;
+      const registerTrim = note >= 79 ? 0.72 : 1.0;
       const vol = baseVol * registerTrim;
       const span = Math.max(1, step.leadDur ?? 1);
-      const len = dur * span * (this.mood === 'ACT_2' ? 0.8 : 0.91);
+      const len = dur * span * (softMood ? 0.92 : 0.89);
       gain.gain.setValueAtTime(0.001, time);
-      gain.gain.linearRampToValueAtTime(vol, time + 0.012);
-      gain.gain.setValueAtTime(vol * 0.88, time + Math.max(0.015, len * 0.72));
+      gain.gain.linearRampToValueAtTime(vol, time + 0.016);
+      gain.gain.setValueAtTime(vol * 0.88, time + Math.max(0.02, len * 0.74));
       gain.gain.exponentialRampToValueAtTime(0.001, time + len);
 
       osc.connect(filter);
@@ -629,17 +783,17 @@ class ChiptuneEngine {
       osc.stop(time + len + 0.025);
     }
 
-    // Soft 8-bit Choral Harmony Voice
+    // Soft 8-bit Duet Harmony Voice (terceras y sextas vocales de «Addio a Lugano»)
     if (step.harmony != null && this.mood !== 'ACT_3') {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(midiToFreq(step.harmony + transpose), time);
       const span = Math.max(1, step.leadDur ?? 2);
-      const len = dur * span * 0.88;
-      const vol = this.mood === 'ACT_2' ? 0.045 : 0.06;
+      const len = dur * span * 0.9;
+      const vol = this.mood === 'ACT_2' ? 0.048 : this.mood === 'TITLE' ? 0.068 : 0.058;
       gain.gain.setValueAtTime(0.001, time);
-      gain.gain.linearRampToValueAtTime(vol, time + 0.014);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.018);
       gain.gain.exponentialRampToValueAtTime(0.001, time + len);
       osc.connect(gain);
       gain.connect(this.musicGain);
@@ -647,16 +801,16 @@ class ChiptuneEngine {
       osc.stop(time + len + 0.02);
     }
 
-    // Triangle Bass
+    // Triangle Waltz Bass
     if (step.bass !== null) {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(midiToFreq(step.bass + transpose), time);
-      const vol = this.mood === 'ACT_1' || this.mood === 'ACT_4' || this.mood === 'VICTORY' ? 0.2 : 0.155;
-      const bassLen = dur * Math.max(2, step.bassDur ?? 4) * 0.88;
+      const vol = this.mood === 'ACT_4' || this.mood === 'VICTORY' ? 0.185 : this.mood === 'TITLE' ? 0.165 : 0.155;
+      const bassLen = dur * Math.max(2, step.bassDur ?? 4) * 0.9;
       gain.gain.setValueAtTime(0.001, time);
-      gain.gain.linearRampToValueAtTime(vol, time + 0.01);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.001, time + bassLen);
 
       osc.connect(gain);
@@ -665,15 +819,16 @@ class ChiptuneEngine {
       osc.stop(time + bassLen + 0.025);
     }
 
-    // 8-bit March Percussion
+    // Soft 8-bit 3/4 Waltz Pulse
     if (step.drum && this.mood !== 'ACT_3') {
       if (step.drum === 'kick') {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(130, time);
+        osc.frequency.setValueAtTime(118, time);
         osc.frequency.exponentialRampToValueAtTime(42, time + 0.09);
-        gain.gain.setValueAtTime(0.18, time);
+        const kickVol = this.mood === 'TITLE' ? 0.12 : this.mood === 'ACT_2' ? 0.11 : 0.15;
+        gain.gain.setValueAtTime(kickVol, time);
         gain.gain.exponentialRampToValueAtTime(0.001, time + 0.1);
         osc.connect(gain);
         gain.connect(this.musicGain);
@@ -681,16 +836,29 @@ class ChiptuneEngine {
         osc.stop(time + 0.11);
       } else if (
         this.noiseBuffer &&
-        (step.drum === 'snare' || this.mood === 'ACT_1' || this.mood === 'ACT_4' || this.mood === 'VICTORY')
+        (step.drum === 'snare' ||
+          this.mood === 'TITLE' ||
+          this.mood === 'ACT_1' ||
+          this.mood === 'ACT_4' ||
+          this.mood === 'VICTORY')
       ) {
         const src = this.ctx.createBufferSource();
         src.buffer = this.noiseBuffer;
         const filter = this.ctx.createBiquadFilter();
         filter.type = step.drum === 'snare' ? 'bandpass' : 'highpass';
-        filter.frequency.setValueAtTime(step.drum === 'snare' ? 1850 : 4800, time);
+        filter.frequency.setValueAtTime(step.drum === 'snare' ? 1650 : 4600, time);
         const gain = this.ctx.createGain();
-        const vol = step.drum === 'snare' ? (this.mood === 'ACT_2' ? 0.045 : 0.088) : 0.028;
-        const len = step.drum === 'snare' ? 0.075 : 0.03;
+        const vol =
+          step.drum === 'snare'
+            ? this.mood === 'ACT_2'
+              ? 0.036
+              : this.mood === 'TITLE'
+                ? 0.04
+                : 0.062
+            : this.mood === 'TITLE'
+              ? 0.017
+              : 0.022;
+        const len = step.drum === 'snare' ? 0.075 : 0.028;
         gain.gain.setValueAtTime(vol, time);
         gain.gain.exponentialRampToValueAtTime(0.001, time + len);
         src.connect(filter);
@@ -699,7 +867,7 @@ class ChiptuneEngine {
         src.start(time);
         src.stop(time + len + 0.01);
       }
-    } else if (this.mood === 'ACT_3' && idx % 16 === 0 && this.noiseBuffer) {
+    } else if (this.mood === 'ACT_3' && idx % 24 === 0 && this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const filter = this.ctx.createBiquadFilter();
@@ -707,13 +875,13 @@ class ChiptuneEngine {
       filter.frequency.setValueAtTime(650, time);
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(0.001, time);
-      gain.gain.linearRampToValueAtTime(0.03, time + 0.15);
-      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.45);
+      gain.gain.linearRampToValueAtTime(0.028, time + 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.52);
       src.connect(filter);
       filter.connect(gain);
       gain.connect(this.musicGain);
       src.start(time);
-      src.stop(time + 0.46);
+      src.stop(time + 0.54);
     }
   }
 

@@ -93,10 +93,10 @@ export function JournalModal({
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#e09f3e]">
               <BookOpen className="w-3.5 h-3.5 shrink-0" />
-              <span>Archivo Histórico · Crónica de Santa Cruz (1920–1923)</span>
+              <span>Archivo histórico · Crónica de Santa Cruz (1920–1923)</span>
             </div>
             <h2 className="font-display text-xl sm:text-2xl [@media(max-height:500px)]:text-lg font-bold text-[#f3ece2] mt-0.5">
-              Panfletos, Crónicas y Epílogo Austral
+              Panfletos, crónicas y epílogo austral
             </h2>
           </div>
 
@@ -121,7 +121,7 @@ export function JournalModal({
             [
               { id: 'all', label: 'Todos' },
               { id: 1, label: 'Acto I · Río Gallegos' },
-              { id: 2, label: 'Acto II · Estepa Austral' },
+              { id: 2, label: 'Acto II · Estepa austral' },
               { id: 3, label: 'Acto III · Tehuelches y Jaramillo' },
               { id: 4, label: 'Acto IV · Estancia La Anita' },
               { id: 5, label: 'Acto Extra I · San Julián' },
@@ -332,7 +332,7 @@ export function JournalModal({
                   Documento aún no recuperado
                 </h3>
                 <p className="text-sm text-[#bfb2a1] max-w-md leading-relaxed mb-3">
-                  Explora los balcones, tejados y cornisas a lo largo de la campaña para recoger los panfletos impresos de la época y desbloquear sus crónicas históricas.
+                  Explora los muelles, galpones, vagones, fardos y techos de chapa a lo largo de la campaña para recoger los documentos de época y desbloquear sus crónicas históricas.
                 </p>
                 {selectedPamphlet && (
                   <div className="text-xs font-mono text-[#e09f3e] bg-[#1e1814] border border-[#e09f3e]/30 rounded-md px-3 py-1.5">
