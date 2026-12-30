@@ -350,7 +350,7 @@ export const DIFFICULTY_CONFIGS: Record<DifficultyId, DifficultyConfig> = {
     id: 'hard',
     label: 'Difícil (pero gratificante, como la revolución)',
     shortLabel: 'Difícil',
-    description: '3 de vitalidad, sin botiquines, guardias armados, mayor alerta, frío austral y tiro corto al fatigarse.',
+    description: '3 de vitalidad, sin botiquines, guardias armados, mayor alerta y tiro corto al fatigarse.',
     maxHealth: 3,
     medkitsPerAct: 0,
     startStones: 3,
