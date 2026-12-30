@@ -1,9 +1,6 @@
 import { getPamphletsForAct } from './pamphlets';
 import { ActDefinition, ActId } from './types';
 
-export const TITLE_BACKDROP_URL =
-  '/src/assets/images/title_buenos_aires_1909_1795110416428.jpg';
-
 export const ACTS: Record<ActId, ActDefinition> = {
   1: {
     id: 1,

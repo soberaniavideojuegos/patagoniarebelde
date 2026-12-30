@@ -2305,7 +2305,7 @@ export class GameEngine {
           ? 'Sin cascotes ni palos (recoge del zaguán o la calle)'
           : this.act.id === 3 || this.act.id === 4
             ? 'Sin piedras (recoge del suelo)'
-            : 'Sin adoquines (recoge del suelo)',
+            : 'Sin piedras (recoge del suelo)',
         '#e09f3e'
       );
       return;
@@ -5495,7 +5495,7 @@ export class GameEngine {
         this.carriage.dir = this.carriage.x >= this.carriage.endX ? -1 : 1;
         if (this.px > 3450 && this.hasBomb) {
           chiptune.playSfx('alert');
-          this.addCallout(this.carriage.x, 515, '¡Pasa el coche de Falcón!', '#e09f3e');
+          this.addCallout(this.carriage.x, 515, '¡Se acerca el carruaje!', '#e09f3e');
         }
       }
       return;
@@ -6540,7 +6540,7 @@ export class GameEngine {
           ? `+${gained} cascotes y palos`
           : this.act.id === 3 || this.act.id === 4
             ? `+${gained} piedras`
-            : `+${gained} adoquines`,
+            : `+${gained} piedras`,
         '#e09f3e'
       );
       this.spawnSparkles(item.x + item.w / 2, item.y + 10, '#c8b8a4');
@@ -6738,7 +6738,7 @@ export class GameEngine {
           item.y - 22,
           this.act.id === 1
             ? '¡Bandera de la Sociedad Obrera en alto! (+2 piedras)'
-            : '¡Bandera de la FORA en alto! (+2 adoquines)',
+            : '¡Bandera de la FORA en alto! (+2 piedras)',
           '#c82828',
           1.75
         );

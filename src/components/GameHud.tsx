@@ -742,7 +742,7 @@ export function GameHud({
                     className={`inline-flex items-center gap-1 font-mono tabular-nums text-[#f2ca68] ${
                       compactLandscape ? 'text-[10px]' : 'text-[11px] sm:text-xs'
                     }`}
-                    title="Llaves del penal de Ushuaia en tu poder"
+                    title="Llaves en tu poder"
                     aria-label={`Llaves ${hud.keysHeld ?? 0} de ${hud.keysTotal}`}
                   >
                     <KeyRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#e8b948]" />

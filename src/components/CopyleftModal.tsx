@@ -58,7 +58,7 @@ export function CopyleftModal({ githubUrl, onClose }: CopyleftModalProps) {
 
         <div className="space-y-3.5 text-xs sm:text-sm text-[#ddd1c1] leading-relaxed">
           <p>
-            <strong className="text-[#f3ece2]">Simón Radowitzky: Justicia obrera y libertad</strong>{' '}
+            <strong className="text-[#f3ece2]">La Patagonia Rebelde: Lucha de clases en el fin del mundo</strong>{' '}
             es una obra cultural pública de <strong className="text-[#e09f3e]">Soberanía Videojuegos</strong>,
             concebida para ser jugada, estudiada, compartida y adaptada libremente.
           </p>

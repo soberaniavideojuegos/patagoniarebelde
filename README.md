@@ -14,7 +14,7 @@ Ambientado en el territorio de **Santa Cruz (1920–1921)**, recorre las histór
   - `Shift`: alternar caminar (sigilo) / correr
   - `S`: agacharse / ocultarse
   - `C` o `Ctrl`: esquivar
-  - `Q` o `Clic`: arrojar adoquín / volante
+  - `Q` o `Clic`: arrojar piedra / volante
   - `F`: golpe cercano / empujón defensivo
   - `E`: interactuar (rescatar, palancas, braseros, archivos históricos)
   - `Esc`: pausa y diario histórico
