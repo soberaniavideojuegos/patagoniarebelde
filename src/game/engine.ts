@@ -273,6 +273,7 @@ export interface ShowcaseSceneOptions {
   carriageDir?: 1 | -1;
   rallyNearbyAllies?: boolean;
   warmth?: number;
+  mounted?: boolean;
 }
 
 const LOGICAL_HEIGHT = 720;
@@ -16963,6 +16964,28 @@ export class GameEngine {
     this.throwAnimTimer = opts.throwPose ? 0.24 : 0;
     this.hasBomb = opts.hasBomb ?? this.hasBomb;
     this.warmth = opts.warmth ?? 100;
+
+    if (opts.mounted && this.horse) {
+      this.crouching = false;
+      this.py = opts.py ?? 600 - STAND_H;
+      this.horse.mounted = true;
+      this.horse.calling = false;
+      this.horse.stumbleTimer = 0;
+      this.horse.crouchBlend = 0;
+      this.horse.dir = this.facing;
+      this.horse.x = this.px + PLAYER_W / 2;
+      this.horse.y = this.py + STAND_H;
+      this.horse.vx =
+        this.moveState === 'run'
+          ? this.facing * 260
+          : this.moveState === 'walk'
+            ? this.facing * 140
+            : 0;
+      this.horse.animPhase = this.moveState === 'run' ? 2.15 : 1.1;
+      this.horse.idlePhase = 0.6;
+      this.horse.tailPhase = 1.4;
+      this.horse.pitch = this.moveState === 'run' ? 0.04 : 0;
+    }
 
     const viewW = this.getViewWidth();
     this.camX =
