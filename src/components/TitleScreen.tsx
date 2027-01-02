@@ -13,6 +13,7 @@ import {
   Flame,
   Star,
   BookOpen,
+  ExternalLink,
 } from 'lucide-react';
 import { ACTS } from '../game/acts';
 import {
@@ -103,7 +104,7 @@ export function TitleScreen({
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag === 'BUTTON') return;
+        if (tag === 'BUTTON' || tag === 'A') return;
         e.preventDefault();
         onStartAct(1);
       }
@@ -464,7 +465,8 @@ export function TitleScreen({
               })()}
             </div>
 
-            {/* Right Column: Campaign Badges Showcase */}
+            {/* Right Column: Campaign Badges Showcase + Saga Cross-Link */}
+            <div className="flex flex-col gap-3">
             <aside
               aria-label="Insignias de campaña"
               className="bg-[#15110e]/90 border border-[#f3ece2]/15 rounded-md p-4 sm:p-5"
@@ -522,6 +524,30 @@ export function TitleScreen({
                 })}
               </div>
             </aside>
+
+              <a
+                href="https://simonradowitzky.soberaniavideojuegos.workers.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center justify-between gap-3 bg-[#15110e]/90 hover:bg-[#1e1713]/95 border border-[#f3ece2]/15 hover:border-[#e09f3e]/60 rounded-md px-4 py-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e09f3e]"
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold tracking-wider uppercase text-[#e09f3e]">
+                    Más de Soberanía Videojuegos
+                  </div>
+                  <div className="font-display text-base font-bold text-[#f3ece2] leading-snug">
+                    Simón Radowitzky
+                  </div>
+                  <div className="text-[11px] text-[#cbbda9] leading-snug">
+                    Justicia obrera y libertad
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#e09f3e] group-hover:text-[#f3ece2] whitespace-nowrap shrink-0 transition-colors">
+                  <span>Jugar</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </span>
+              </a>
+            </div>
           </div>
         </main>
 
